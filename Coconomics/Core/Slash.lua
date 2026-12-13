@@ -1,0 +1,85 @@
+local _, CC = ...
+
+SLASH_COCONOMICS1 = "/coco"
+SLASH_COCONOMICS2 = "/coconomics"
+SlashCmdList.COCONOMICS = function(msg)
+    msg = CC.Trim(msg or "")
+    local cmd, rest = msg:match("^(%S*)%s*(.-)$")
+    cmd = (cmd or ""):lower()
+    if cmd == "" then
+        CC.Toggle()
+    elseif cmd == "test" then
+        CC:StartTest()
+    elseif cmd == "add" then
+        local links = {}
+        for link in rest:gmatch("|c%x+|Hitem:.-|h.-|h|r") do links[#links + 1] = link end
+        if #links == 0 then CC.Print("Usage: /coco add [item] [item] ... (shift-click items into the line)") else CC:AddItems(links) end
+    elseif cmd == "popup" then
+        CC.ShowPopup()
+    elseif cmd == "end" then
+        CC:EndSession()
+    elseif cmd == "history" then
+        CC.Open("history")
+    elseif cmd == "settings" or cmd == "config" then
+        CC.Open("settings")
+    elseif cmd == "sync" then
+        CC:RequestHistory(rest)
+    elseif cmd == "import" then
+        CC.OpenImport("csv")
+    elseif cmd == "backup" then
+        CC.OpenImport("backup")
+    elseif cmd == "whoami" or cmd == "rank" then
+        local L = CC.Ledger
+        local _, rankName, rankIndex = GetGuildInfo and GetGuildInfo("player")
+        CC.Print(("Guild rank: %s (index %s) · officer ranks: 0-%d · guild master: %s"):format(tostring(rankName), tostring(rankIndex),
+            L.Settings().officerRank or 1, tostring(IsGuildLeader and IsGuildLeader() or false)))
+        CC.Print(("Officer: %s · can edit: %s · loot system locked: %s · system: %s%s"):format(tostring(L.IsOfficer()), tostring(L.CanEdit()),
+            tostring(CC.GuildSystem.Locked()), tostring(CC.DB().system), CC.GuildSystem.Testing() and " (testing)" or ""))
+    elseif cmd == "testsystem" or cmd == "testsys" then
+        local want = CC.Trim(rest or ""):lower()
+        local alias = { council = "council", lc = "council", dkp = "dkp", epgp = "epgp", ["ep/gp"] = "epgp", hybrid = "hybrid", sr = "sr", softres = "sr", reserve = "sr" }
+        if want == "off" or want == "guild" then
+            CC.GuildSystem.SetTest(nil)
+            CC.Print("Test system off. Back to your guild's: " .. ((CC.SYSTEMS[CC.DB().system] or {})[1] or CC.DB().system) .. ".")
+        elseif alias[want] then
+            CC.GuildSystem.SetTest(alias[want])
+            CC.Print(("Testing |cff5fd3c2%s|r on your client only (nothing is sent to the guild). /coco test runs a practice session. /coco testsystem off goes back."):format(CC.SYSTEMS[alias[want]][1]))
+        else
+            CC.Print("/coco testsystem council | dkp | epgp | hybrid | sr | off" .. (CC.GuildSystem.Testing() and (" · now testing " .. CC.GuildSystem.Testing()) or ""))
+        end
+    elseif cmd == "check" or cmd == "buffs" then
+        CC.OpenCheck("buffs")
+    elseif cmd == "version" or cmd == "versions" then
+        local l = CC.Version.Latest()
+        CC.Print(("You have Coconomics %s. %s"):format(CC.VERSION, l and ("|cfff4a259%s is out|r: /coco update for the links."):format(l.v) or "That's the newest anyone in your guild runs."))
+        CC.OpenCheck("versions")
+    elseif cmd == "update" or cmd == "download" then
+        CC.Version.ShowUpdate()
+    elseif cmd == "report" then
+        CC.Report.Show(tonumber(rest) or 12)
+    elseif cmd == "signups" or cmd == "signup" then
+        CC.Open("signups")
+    elseif cmd == "plan" or cmd == "loot" then
+        CC.Open("plan")
+    elseif cmd == "me" or cmd == "stats" then
+        CC.Open("stats")
+    elseif cmd == "sr" then
+        local any = false
+        for id in rest:gmatch("item:(%d+)") do CC.Reserve.Reserve(tonumber(id)); any = true end
+        if not any then CC.Open("plan") end
+    elseif cmd == "wish" then
+        local any = false
+        for id in rest:gmatch("item:(%d+)") do CC.Plans.WishAdd(tonumber(id)); any = true end
+        if not any then CC.Open("stats") end
+    elseif cmd == "trade" then
+        local l = CC.Trade.List()
+        if #l == 0 then CC.Print("Nothing to trade.") end
+        for _, e in ipairs(l) do CC.Print(("%s for %s%s"):format(e.link, e.who, e.left and (" · " .. math.max(0, math.floor(e.left / 60)) .. " min left") or "")) end
+    elseif cmd == "minimap" then
+        local d = CC.DB()
+        d.minimap.hide = not d.minimap.hide
+        CC.UpdateMinimap()
+    else
+        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update")
+    end
+end

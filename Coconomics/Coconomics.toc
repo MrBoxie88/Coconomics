@@ -1,0 +1,48 @@
+## Interface: 16001
+## AllowLoadGameType: camelot
+## Title: |cff3fc7b3Coco|r|cfff4a259nomics|r
+## Notes: Loot economy for raids: loot council, DKP, EP/GP and soft reserves, raid night points, sign-ups, loot plans and group setups.
+## Author: Rafa
+## Version: 0.7.0
+## SavedVariables: CoconomicsDB
+## OptionalDeps: FojjiCore, FojjiCore_RaidTools, FojjiCore_BiS, FojjiCore_Codex, FojjiCore_DungeonJournal
+## IconTexture: Interface\AddOns\Coconomics\Media\logo64
+
+Core\Init.lua
+Core\Comm.lua
+Core\Gear.lua
+Core\Session.lua
+Core\Migrate.lua
+Core\Ledger.lua
+Core\Sync.lua
+Core\Points.lua
+Core\Import.lua
+Core\RaidNight.lua
+Core\Groups.lua
+Core\GuildSystem.lua
+Core\Version.lua
+Core\Usable.lua
+Core\Trade.lua
+Core\Plans.lua
+Core\Reserve.lua
+Core\Report.lua
+Core\Consumables.lua
+Core\SignUps.lua
+Core\Whisper.lua
+UI\Kit.lua
+UI\Main.lua
+UI\SessionPage.lua
+UI\StandingsPage.lua
+UI\LedgerPage.lua
+UI\RaidsPage.lua
+UI\GroupsPage.lua
+UI\SignUpsPage.lua
+UI\PlanPage.lua
+UI\StatsPage.lua
+UI\HistoryPage.lua
+UI\SettingsPage.lua
+UI\Popup.lua
+UI\ImportWindow.lua
+UI\CheckWindow.lua
+UI\Minimap.lua
+Core\Slash.lua

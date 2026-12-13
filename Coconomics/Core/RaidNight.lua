@@ -1,0 +1,232 @@
+local _, CC = ...
+local L = CC.Ledger
+
+--[[ Raid night: points and attendance that look after themselves.
+
+  - On a boss kill: attendance for the raid and the online bench, and (in DKP or EP/GP)
+    the boss award, with a share for the bench.
+  - At the start time: an on-time bonus for whoever is in the raid.
+  - A bench list shared by the officers; players whisper "bench" to join it.
+
+Only one officer in the raid writes these, so nothing is paid twice: the raid leader
+if they are an officer, otherwise the officer whose name sorts first. ]]
+
+local RN = {}
+CC.RaidNight = RN
+
+local DEF = {
+    autoBoss = true, bossDKP = 10, bossEP = 100, benchPct = 50,
+    autoOnTime = true, startTime = "19:30", onTimeDKP = 5, onTimeEP = 50,
+    benchWord = "bench", bossOverride = {},
+}
+function RN.Settings()
+    local s = L.Settings()
+    for k, v in pairs(DEF) do
+        if s[k] == nil then
+            if type(v) == "table" then s[k] = {} else s[k] = v end
+        end
+    end
+    return s
+end
+
+-- tonight's notes (kept on this computer; the ledger holds the real record)
+local function nightKey(t) return date("%Y-%m-%d", (t or time()) - 6 * 3600) end
+function RN.Tonight()
+    local d = CC.DB()
+    d.nights = d.nights or {}
+    local k = nightKey()
+    d.nights[k] = d.nights[k] or { bosses = {}, onTime = nil }
+    -- keep two weeks of notes
+    for key in pairs(d.nights) do if key < nightKey(time() - 14 * 86400) then d.nights[key] = nil end end
+    return d.nights[k]
+end
+
+------------------------------------------------------------------------
+-- which points, and who writes them
+------------------------------------------------------------------------
+function RN.Currency()
+    local sys = CC.DB().system
+    if sys == "dkp" then return "dkp" end
+    if sys == "epgp" then return "ep" end
+    if sys == "hybrid" then return (CC.Points.Rules().hybridPoints == "dkp") and "dkp" or "ep" end
+    return nil   -- loot council: attendance only
+end
+
+function RN.PointsOfficer()
+    if not (IsInRaid and IsInRaid()) then return nil end
+    local leader, officers = nil, {}
+    for i = 1, GetNumGroupMembers() do
+        local name, rank, _, _, _, _, _, online = GetRaidRosterInfo(i)
+        name = CC.Short(name)
+        if name and online ~= false and L.IsOfficer(name) then
+            officers[#officers + 1] = name
+            if rank == 2 then leader = name end
+        end
+    end
+    if leader then return leader end
+    table.sort(officers)
+    return officers[1]
+end
+function RN.IAmPointsOfficer() return L.CanEdit() and RN.PointsOfficer() == CC.Me() end
+
+------------------------------------------------------------------------
+-- the bench
+------------------------------------------------------------------------
+function RN.Bench() return L.StandbyNames() end
+local function saveBench(list, quiet)
+    L.Settings().standby = table.concat(list, ", ")
+    CC:Fire("BENCH")
+    if not quiet and L.CanEdit() and IsInGuild and IsInGuild() then CC.Send("BN", { names = list }, "GUILD") end
+end
+function RN.BenchAdd(name)
+    name = CC.Short(name)
+    if not name or name == "" then return false end
+    name = name:sub(1, 1):upper() .. name:sub(2)
+    local list = RN.Bench()
+    for _, n in ipairs(list) do if n == name then return false end end
+    list[#list + 1] = name
+    table.sort(list)
+    saveBench(list)
+    return true
+end
+function RN.BenchRemove(name)
+    local list, out = RN.Bench(), {}
+    for _, n in ipairs(list) do if n ~= name then out[#out + 1] = n end end
+    saveBench(out)
+end
+function RN.BenchClear() saveBench({}) end
+
+-- bench players who are online and not in the raid
+function RN.BenchOnline()
+    local inRaid = {}
+    for _, n in ipairs(L.RaidNames()) do inRaid[n] = true end
+    local out = {}
+    for _, n in ipairs(RN.Bench()) do
+        if not inRaid[n] and CC.GuildOnline(n) then out[#out + 1] = n end
+    end
+    return out
+end
+
+------------------------------------------------------------------------
+-- awards
+------------------------------------------------------------------------
+local function pointsFor(kind, boss)
+    local s, cur = RN.Settings(), RN.Currency()
+    if not cur then return nil end
+    if kind == "boss" then
+        local o = boss and s.bossOverride[boss]
+        if o then return cur, o end
+        return cur, cur == "dkp" and s.bossDKP or s.bossEP
+    end
+    return cur, cur == "dkp" and s.onTimeDKP or s.onTimeEP
+end
+RN.PointsFor = pointsFor
+
+local function benchShare(amount) return math.floor(amount * (RN.Settings().benchPct or 0) / 100 + 0.5) end
+
+local lastKill = {}
+function RN.BossKill(boss, force)
+    if not (force or RN.IAmPointsOfficer()) then return end
+    if not L.CanEdit() then return end
+    -- the same boss twice inside a minute is one kill
+    if lastKill[boss] and time() - lastKill[boss] < 60 then return end
+    lastKill[boss] = time()
+    local raid, bench = L.RaidNames(), RN.BenchOnline()
+    if #raid == 0 then return end
+    local everyone = {}
+    for _, n in ipairs(raid) do everyone[#everyone + 1] = n end
+    for _, n in ipairs(bench) do everyone[#everyone + 1] = n end
+    L.Write({ k = "att", w = everyone, b = boss, r = "Boss kill" })
+    local cur, amt = pointsFor("boss", boss)
+    local paid, benchPaid = 0, 0
+    if cur and amt and amt ~= 0 and (force or RN.Settings().autoBoss) then
+        L.Award(cur, raid, amt, "Boss kill", { b = boss }); paid = amt
+        local share = benchShare(amt)
+        if #bench > 0 and share > 0 then L.Award(cur, bench, share, "Boss kill · bench", { b = boss }); benchPaid = share end
+    end
+    local t = RN.Tonight()
+    table.insert(t.bosses, { name = boss, t = time(), amt = paid, cur = cur, raid = #raid, bench = #bench, benchAmt = benchPaid })
+    CC.Print(("%s: %s"):format(boss, paid > 0 and (("+%d %s to %d raiders%s"):format(paid, L.CurrencyLabel(cur), #raid,
+        benchPaid > 0 and (" and +" .. benchPaid .. " to " .. #bench .. " on the bench") or "")) or "attendance saved"))
+    CC:Fire("RAIDNIGHT")
+end
+
+function RN.OnTime(force)
+    if not (force or RN.IAmPointsOfficer()) then return end
+    if not L.CanEdit() then return end
+    local t = RN.Tonight()
+    if t.onTime and not force then return end
+    local raid, bench = L.RaidNames(), RN.BenchOnline()
+    if #raid == 0 then return end
+    local everyone = {}
+    for _, n in ipairs(raid) do everyone[#everyone + 1] = n end
+    for _, n in ipairs(bench) do everyone[#everyone + 1] = n end
+    L.Write({ k = "att", w = everyone, r = "On time" })
+    local cur, amt = pointsFor("ontime")
+    if cur and amt and amt ~= 0 then
+        L.Award(cur, raid, amt, "On time")
+        local share = benchShare(amt)
+        if #bench > 0 and share > 0 then L.Award(cur, bench, share, "On time · bench") end
+    end
+    t.onTime = time()
+    CC.Print(("On time: %d in the raid%s."):format(#raid, (cur and amt and amt ~= 0) and (" get +" .. amt .. " " .. L.CurrencyLabel(cur)) or ""))
+    CC:Fire("RAIDNIGHT")
+end
+
+-- the start time today, as a time() value
+function RN.StartToday()
+    local h, m = (RN.Settings().startTime or ""):match("^(%d+):(%d+)$")
+    if not h then return nil end
+    local d = date("*t")
+    d.hour, d.min, d.sec = tonumber(h), tonumber(m), 0
+    return time(d)
+end
+
+------------------------------------------------------------------------
+-- events
+------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("ENCOUNTER_END")
+ev:RegisterEvent("CHAT_MSG_WHISPER")
+ev:SetScript("OnEvent", function(_, event, ...)
+    if event == "ENCOUNTER_END" then
+        local _, name, _, _, success = ...
+        name = CC.Readable(name)
+        if success == 1 and name then
+            -- a moment later, so the raid roster has settled
+            C_Timer.After(2, function() RN.BossKill(name) end)
+        end
+    elseif event == "CHAT_MSG_WHISPER" then
+        local msg, sender = ...
+        msg, sender = CC.Readable(msg), CC.Short(CC.Readable(sender))
+        if not (msg and sender) or not L.CanEdit() then return end
+        if CC.Trim(msg):lower() ~= (RN.Settings().benchWord or "bench"):lower() then return end
+        if not CC.GuildRank(sender) then return end
+        local added = RN.BenchAdd(sender)
+        pcall(SendChatMessage, added and "Coconomics: you're on the bench for tonight. You'll get bench points while you're online."
+            or "Coconomics: you're already on the bench.", "WHISPER", nil, sender)
+    end
+end)
+
+-- the on-time bonus: checked every 30 seconds, paid once inside the first 15 minutes
+local function tick()
+    local s = RN.Settings()
+    if s.autoOnTime and IsInRaid and IsInRaid() then
+        local start = RN.StartToday()
+        local now = time()
+        if start and now >= start and now < start + 15 * 60 and not RN.Tonight().onTime then RN.OnTime() end
+    end
+    C_Timer.After(30, tick)
+end
+CC:On("LOGIN", function() C_Timer.After(30, tick) end)
+
+-- the bench list from another officer
+CC:On("COMM", function(kind, data, who, channel)
+    if kind ~= "BN" or channel == "LOCAL" or who == CC.Me() then return end
+    if L.IsOfficer(who) ~= true or type(data.names) ~= "table" then return end
+    local list = {}
+    for i = 1, math.min(#data.names, 60) do
+        if type(data.names[i]) == "string" and #data.names[i] <= 24 then list[#list + 1] = data.names[i] end
+    end
+    saveBench(list, true)
+end)
