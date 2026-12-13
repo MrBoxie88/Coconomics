@@ -1,0 +1,33 @@
+# Push a tag (for example v0.7.1) and this builds the zip, makes a GitHub release
+# and, once the .toc has an X-Curse-Project-ID, uploads the same file to CurseForge.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag matches the .toc version
+        run: |
+          toc=$(grep -m1 '^## Version:' Coconomics.toc | sed 's/## Version: *//' | tr -d '\r')
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$toc" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME but Coconomics.toc says $toc. Change ## Version in both .toc files first."
+            exit 1
+          fi
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
