@@ -1,5 +1,7 @@
 # Push a tag (for example v0.7.1) and this builds the zip, makes a GitHub release
-# and, once the .toc has an X-Curse-Project-ID, uploads the same file to CurseForge.
+# and uploads the same file to CurseForge.
+# For a GitHub-only release, make an annotated tag whose message has [skip curseforge]:
+#   git tag -a v0.7.1 -m "Coconomics 0.7.1 [skip curseforge]"
 name: Release
 
 on:
@@ -12,9 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,5 +28,20 @@ jobs:
             exit 1
           fi
 
+      - name: Upload to CurseForge too?
+        id: where
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          msg=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
+          if echo "$msg" | grep -qi '\[skip curseforge\]'; then
+            echo "curseforge=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub release only (the tag says [skip curseforge])."
+          else
+            echo "curseforge=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Package and upload
         uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ steps.where.outputs.curseforge == 'true' && secrets.CF_API_KEY || '' }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
