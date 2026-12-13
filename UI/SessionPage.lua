@@ -173,6 +173,7 @@ local function build(page)
         row.dot:SetPoint("TOPRIGHT", -8, -8)
         W.Tip(row, function(self) return self.needVote and "Waiting for your vote" or nil end)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.getLink = function(self) local it = CC.session and CC.session.items[self.index]; return it and it.link end
         row:SetScript("OnClick", function(self, button)
             if button == "RightButton" then
                 local it = CC.session and CC.session.items[self.index]
@@ -244,6 +245,10 @@ local function build(page)
     P.bigIcon:SetPoint("TOPLEFT", 22, -18)
     P.bigName = W.Text(mid, 20, "epic", "head")
     P.bigName:SetPoint("TOPLEFT", P.bigIcon, "TOPRIGHT", 16, -6); P.bigName:SetPoint("RIGHT", -150, 0)
+    -- the item name links too
+    local nameHit = CreateFrame("Button", nil, mid)
+    nameHit:SetPoint("TOPLEFT", P.bigName, "TOPLEFT"); nameHit:SetPoint("BOTTOMRIGHT", P.bigName, "BOTTOMRIGHT")
+    W.LinkHover(nameHit, function() return P.bigIcon.link end)
     P.meta = W.Text(mid, 12, "dim")
     P.meta:SetPoint("TOPLEFT", P.bigName, "BOTTOMLEFT", 0, -7)
     P.btnHide = W.Button(mid, "Hide passes", 110, 32, "quiet")

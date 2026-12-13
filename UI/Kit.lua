@@ -226,13 +226,50 @@ function W.ItemIcon(parent, size)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:SetScript("OnClick", function(self)
-        if self.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(self.link) end
-    end)
+    b:SetScript("OnClick", function(self) W.TryLink(self.link) end)
     return b
 end
 
+------------------------------------------------------------------------
+-- item links: shift-click puts the link in chat (opening the chat box if it's closed),
+-- ctrl-click tries the item on in the dressing room
+------------------------------------------------------------------------
+function CC.LinkToChat(link)
+    if type(link) ~= "string" then return false end
+    if not link:find("|Hitem:") then
+        -- the game hasn't loaded this item yet, so there's no real link to post
+        local id = CC.ItemID(link) or tonumber(link)
+        if id and CC.Plans then CC.Plans.Request(id) end
+        CC.Print("That item is still loading. Try again in a moment.")
+        return false
+    end
+    if ChatEdit_InsertLink and ChatEdit_InsertLink(link) then return true end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(link); return true end
+    return false
+end
+-- true when the click was a link click (and was handled)
+function W.TryLink(link)
+    if not (link and IsModifiedClick) then return false end
+    if IsModifiedClick("CHATLINK") then CC.LinkToChat(link); return true end
+    if IsModifiedClick("DRESSUP") and link:find("|Hitem:") and DressUpItemLink then DressUpItemLink(link); return true end
+    return false
+end
+-- make any frame link its item on shift-click; call after the frame's own OnClick is set
+function W.LinkClick(frame, getLink)
+    if frame.RegisterForClicks then
+        local old = frame:GetScript("OnClick")
+        frame:SetScript("OnClick", function(self, ...)
+            if W.TryLink(getLink(self)) then return end
+            if old then return old(self, ...) end
+        end)
+    else
+        frame:EnableMouse(true)
+        frame:HookScript("OnMouseUp", function(self) W.TryLink(getLink(self)) end)
+    end
+end
+
 function W.LinkHover(frame, getLink)
+    W.LinkClick(frame, getLink)
     frame:SetScript("OnEnter", function(self)
         local l = getLink(self)
         if not l then return end
@@ -401,6 +438,12 @@ function W.List(parent, rowHeight, build, fill, gap)
                 row:SetPoint("TOPLEFT", 0, -(i - 1) * step)
                 row:SetPoint("RIGHT", -6, 0)
                 build(row)
+                -- rows that show an item (row.getLink) link it on shift-click
+                local old = row:GetScript("OnClick")
+                row:SetScript("OnClick", function(r, ...)
+                    if r.getLink and r.data and W.TryLink(r:getLink()) then return end
+                    if old then return old(r, ...) end
+                end)
                 self.rows[i] = row
             end
             local d = self.data[i + self.offset]

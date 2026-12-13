@@ -105,6 +105,7 @@ local function build(page)
     cols:SetPoint("TOPLEFT", 22, -86); cols:SetPoint("TOPRIGHT", aside, "TOPLEFT", -26, -18)
     local list = W.List(page, 40, function(row)
         row.hov = W.Box(row, "raise", nil, 8); row.hov:Hide()
+        row.getLink = function(self) return self.data and self.data.l end
         row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
         row.cells = {}
         row.cells[1] = W.Text(row, 11, "dim")

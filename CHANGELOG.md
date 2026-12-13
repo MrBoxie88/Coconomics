@@ -1,5 +1,9 @@
 # Coconomics
 
+## Unreleased
+
+- Shift-click any item in Coconomics to link it in chat (opens the chat box if it's closed); Ctrl-click tries it on
+
 ## 0.7.0
 
 First public release.

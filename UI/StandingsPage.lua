@@ -59,6 +59,7 @@ local function build(page)
         r.when = W.Text(r, 10, "mute"); r.when:SetPoint("TOPLEFT", r.what, "BOTTOMLEFT", 0, -3)
         r.amt = W.Text(r, 13, "text", "mono", "RIGHT"); r.amt:SetPoint("TOPRIGHT", 0, 0)
         A.recent[i] = r
+        W.LinkHover(r, function(self) return self.link end)
     end
     A.adjust = W.Button(aside, "Adjust points…", 120, 38, "ghost")
     A.adjust:SetPoint("BOTTOMLEFT", 20, 18); A.adjust:SetPoint("BOTTOMRIGHT", aside, "BOTTOM", -4, 18)
@@ -232,6 +233,7 @@ local function build(page)
                 rr:Show()
                 local e = x.e
                 rr.what:SetText(e.l and CC.ItemName(e.l) or L.Describe(e))
+                rr.link = e.l
                 rr.when:SetText(CC.Ago(e.t) .. (e.b and (" · " .. e.b) or "") .. " · by " .. e.a)
                 local col = x.d < 0 and "coral" or "mint"
                 rr.amt:SetText((x.d > 0 and "+" or "") .. fmt(x.d) .. " " .. L.CurrencyLabel(x.c))

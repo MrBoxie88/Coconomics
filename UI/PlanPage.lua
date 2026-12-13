@@ -237,6 +237,7 @@ local function build(page)
         row.w = W.Text(row, 10, "mute"); row.w:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -4); row.w:SetPoint("RIGHT", -8, 0)
         row.w:SetWordWrap(false)
         row:SetScript("OnClick", function(self) selInst = self.data.inst; selBoss = self.data.boss; refresh() end)
+        row.getLink = function(self) return PL.Link(self.data.id) end
         row:SetScript("OnEnter", function(self) self.box:SetFill("raise", 1) end)
         row:SetScript("OnLeave", function(self) self.box:SetFill("shell", 1) end)
     end, function(row, d)
@@ -312,8 +313,8 @@ local function build(page)
             if not d then return end
             if button == "RightButton" then
                 if IsShiftKeyDown() then PL.EditPrice(PL.Link(d.id)) else editPrio(d.id) end
-            elseif IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
-                ChatEdit_InsertLink(PL.Link(d.id))
+            else
+                W.TryLink(PL.Link(d.id))
             end
         end)
         return c

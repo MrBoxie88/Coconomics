@@ -76,11 +76,10 @@ local function build(page)
                 else
                     CC.Print("Shift + right-click removes an award from the history.")
                 end
-            elseif IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
-                ChatEdit_InsertLink(e.l)
             end
         end)
         row:SetScript("OnSizeChanged", function(self) cols:Layout(self, function(i) return self.cells[i] end) end)
+        row.getLink = function(self) return self.data and self.data.l end
     end, function(row, e)
         cols:Layout(row, function(i) return row.cells[i] end)
         row.cells[1]:SetText(date("%b %d  %H:%M", e.t))
