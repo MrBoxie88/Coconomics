@@ -54,11 +54,6 @@ Through the CurseForge app, or download the zip from [Releases](https://github.c
 
 Works with FojjiCore when it's installed (BiS lists, loot tables, attendance), but doesn't need it.
 
-## Releasing (for the author)
-
-1. Change `## Version:` in **both** `Coconomics.toc` and `Coconomics_Camelot.toc`, and add a section to `CHANGELOG.md`.
-2. Commit, then tag and push: `git tag v0.7.1 && git push origin main v0.7.1`
-3. GitHub Actions builds the zip and makes a release. Once the .toc files have `## X-Curse-Project-ID:` and the repo has a `CF_API_KEY` secret, it uploads to CurseForge too.
 
 ## License
 
