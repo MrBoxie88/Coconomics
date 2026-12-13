@@ -6,6 +6,7 @@
 ## Version: 0.7.0
 ## SavedVariables: CoconomicsDB
 ## OptionalDeps: FojjiCore, FojjiCore_RaidTools, FojjiCore_BiS, FojjiCore_Codex, FojjiCore_DungeonJournal
+## X-Curse-Project-ID: 1873174
 ## IconTexture: Interface\AddOns\Coconomics\Media\logo64
 
 Core\Init.lua
