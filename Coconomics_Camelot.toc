@@ -30,6 +30,11 @@ Core\Report.lua
 Core\Consumables.lua
 Core\SignUps.lua
 Core\Whisper.lua
+Core\Weekly.lua
+Core\Invite.lua
+Core\Assign.lua
+Core\GearCheck.lua
+Core\Discord.lua
 UI\Kit.lua
 UI\Main.lua
 UI\SessionPage.lua
@@ -45,5 +50,7 @@ UI\SettingsPage.lua
 UI\Popup.lua
 UI\ImportWindow.lua
 UI\CheckWindow.lua
+UI\AssignWindow.lua
+UI\Wizard.lua
 UI\Minimap.lua
 Core\Slash.lua

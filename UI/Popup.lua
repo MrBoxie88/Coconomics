@@ -92,6 +92,7 @@ local function build()
         row.tagCost = W.Pill(row)
         row.tagSR = W.Pill(row)
         row.tagAuto = W.Pill(row)
+        row.tagSet = W.Pill(row)
         row.btns = {}
         -- DKP: a bid box with quick amounts
         row.bid = W.Input(row, 96, "Bid", function(text)
@@ -172,8 +173,20 @@ local function build()
         end
         local mine0 = CC:MyAnswer(index)
         if mine0 and mine0.auto then row.tagAuto:Set("Auto-passed · " .. mine0.auto, W.Color("coral")); row.tagAuto:Show() else row.tagAuto:Hide() end
+        -- tier: a token's classes, or how far along the set I am
+        local tok = CC.TokenClasses(it.link)
+        local setID = CC.SetID(it.link)
+        if tok then
+            local _, n = CC.BestSet()
+            row.tagSet:Set("Token · " .. tok .. (n > 0 and (" · you wear " .. n .. " set piece" .. (n == 1 and "" or "s")) or ""), W.Color("epic")); row.tagSet:Show()
+        elseif setID then
+            local n = CC.SetCount(setID)
+            row.tagSet:Set(("Set piece %d for you"):format(n + 1), W.Color("epic")); row.tagSet:Show()
+        else
+            row.tagSet:Hide()
+        end
         local prevTag
-        for _, tg in ipairs({ row.tagGain, row.tagBis, row.tagCost, row.tagSR, row.tagAuto }) do
+        for _, tg in ipairs({ row.tagGain, row.tagBis, row.tagCost, row.tagSR, row.tagSet, row.tagAuto }) do
             if tg:IsShown() then
                 tg:ClearAllPoints()
                 if prevTag then tg:SetPoint("LEFT", prevTag, "RIGHT", 6, 0) else tg:SetPoint("TOPLEFT", row.icon, "BOTTOMLEFT", 0, -8) end

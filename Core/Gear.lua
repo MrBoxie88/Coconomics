@@ -86,9 +86,72 @@ end
 
 -- what this character has in the slots the item would go into, for the council
 -- { e = { link, link }, d = ilvl gain over the weaker one, b = BiS?, l = item ilvl }
+------------------------------------------------------------------------
+-- tier sets and tokens
+------------------------------------------------------------------------
+-- the item set an item belongs to (nil when none)
+function CC.SetID(link)
+    if not (link and getInfo) then return nil end
+    local setID = select(16, getInfo(link))
+    return (type(setID) == "number" and setID > 0) and setID or nil
+end
+-- how many pieces of a set I wear
+function CC.SetCount(setID)
+    if not setID then return 0 end
+    local n = 0
+    for slot = 1, 19 do
+        local l = GetInventoryItemLink("player", slot)
+        if l and CC.SetID(l) == setID then n = n + 1 end
+    end
+    return n
+end
+-- the set I wear most of: id, pieces
+function CC.BestSet()
+    local counts, best, bestN = {}, nil, 0
+    for slot = 1, 19 do
+        local id = CC.SetID(GetInventoryItemLink("player", slot))
+        if id then
+            counts[id] = (counts[id] or 0) + 1
+            if counts[id] > bestN then best, bestN = id, counts[id] end
+        end
+    end
+    return best, bestN
+end
+-- a token: an item you can't wear whose tooltip names the classes that can use it. Returns the classes.
+local tokenCache = {}
+local CLASSES_PAT
+do
+    local g = ITEM_CLASSES_ALLOWED or "Classes: %s"
+    CLASSES_PAT = "^" .. g:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)"):gsub("%%s", "(.+)") .. "$"
+end
+function CC.TokenClasses(link)
+    local id = CC.ItemID(link)
+    if not id then return nil end
+    if tokenCache[id] ~= nil then return tokenCache[id] or nil end
+    local name, _, _, equipLoc = CC.ItemInfo(link)
+    if not name then return nil end           -- not loaded yet: ask again later
+    local found = false
+    if equipLoc == "" and CC.ScanLink then
+        for _, x in ipairs(CC.ScanLink(link)) do
+            local c = x.text:match(CLASSES_PAT)
+            if c then found = c; break end
+        end
+    end
+    tokenCache[id] = found
+    return found or nil
+end
+
 function CC.MyGearFor(link)
     local _, _, ilvl, equipLoc = CC.ItemInfo(link)
     local out = { e = {}, b = CC.OnMyBiS(link) }
+    -- set progress: pieces I already wear of this item's set; for a token, of the set I wear most of
+    local setID = CC.SetID(link)
+    if setID then
+        out.st = CC.SetCount(setID)
+    elseif CC.TokenClasses(link) then
+        local _, n = CC.BestSet()
+        out.st, out.tk = n, true
+    end
     if not ilvl then return out end
     out.l = ilvl
     local slots = SLOTS[equipLoc]

@@ -368,3 +368,51 @@ ev:SetScript("OnEvent", function(_, event, msg, sender)
         inGroup = now
     end
 end)
+
+------------------------------------------------------------------------
+-- anti-snipe: in an open DKP auction, a new top bid in the last seconds puts time back on the clock
+-- (the owner decides and tells everyone). At most 60 extra seconds per item.
+------------------------------------------------------------------------
+local MAX_EXTRA = 60
+local function topBid(s, it)
+    local best, who = 0, nil
+    for name, c in pairs(it.cands) do
+        if c.r == "BID" and c.bid and c.bid > best and CC.Points.CheckBid(name, c.bid, s, it) then best, who = c.bid, name end
+    end
+    return best, who
+end
+SR.TopBid = topBid
+CC:On("UPDATE", function()
+    local s = CC.session
+    if not (s and s.owner == CC.Me() and not s.closed and s.sys == "dkp" and s.rules and s.rules.style == "open") then return end
+    local window = tonumber(s.rules.sn) or 10
+    if window <= 0 then return end
+    for i, it in ipairs(s.items) do
+        if not it.awarded then
+            local best, who = topBid(s, it)
+            local key = who and (who .. ":" .. best) or nil
+            if key and key ~= it.topKey then
+                it.topKey = key
+                local left = (it.deadline or 0) - GetTime()
+                if left > 0 and left < window and (it.extra or 0) < MAX_EXTRA then
+                    it.extra = (it.extra or 0) + (window - left)
+                    it.deadline = GetTime() + window
+                    if not s.test then CC.SendGroup("AX", { id = s.id, i = i, left = window }) end
+                    CC:Fire("SNIPE", i)
+                end
+            end
+        end
+    end
+end)
+CC:On("COMM", function(kind, d, who)
+    if kind ~= "AX" then return end
+    local s = CC.session
+    if not (s and d.id == s.id and who == s.owner and who ~= CC.Me()) then return end
+    local it = s.items[tonumber(d.i) or 0]
+    local left = tonumber(d.left)
+    if it and left and left > 0 and left <= 30 then
+        it.deadline = GetTime() + left
+        CC.Print(("Last-second bid on %s: %d more seconds."):format(it.link, left))
+        CC:Fire("UPDATE")
+    end
+end)

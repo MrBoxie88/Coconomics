@@ -3,6 +3,16 @@
 ## Unreleased
 
 - Shift-click any item in Coconomics to link it in chat (opens the chat box if it's closed); Ctrl-click tries it on
+- Re-award and refund: right-click an award in History (or "Change winner" in the session) to give it to someone else or undo it; points follow through the ledger
+- Tier tokens and set progress: tokens show which classes they're for, and every set piece shows how many of the set you already wear
+- Automatic weekly decay on your reset day (Settings › Points), `/coco decay`
+- Anti-snipe for open DKP auctions: a late top bid puts the clock back (Settings › DKP bidding)
+- Auto-invite: invite every sign-up from the Sign-ups page or `/coco invite`; guild members can whisper "inv"
+- Roles on sign-ups: tank, healer or DPS, counted against the night's targets ("BWL (2/6/17) @ Fri 19:30"); `signup coming tank` works by whisper
+- Boss assignments: a job list per boss, posted to the raid and whispered to each player (`/coco assign`, Raids › Assignments)
+- Gear check: missing enchants, resistances and attunements (Raid check › Gear, `/coco gear`)
+- Discord export: ready-made posts for standings, tonight's loot and sign-ups (`/coco discord`)
+- First-time setup wizard for new guilds (`/coco setup`)
 
 ## 0.7.0
 

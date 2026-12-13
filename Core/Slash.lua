@@ -75,11 +75,40 @@ SlashCmdList.COCONOMICS = function(msg)
         local l = CC.Trade.List()
         if #l == 0 then CC.Print("Nothing to trade.") end
         for _, e in ipairs(l) do CC.Print(("%s for %s%s"):format(e.link, e.who, e.left and (" · " .. math.max(0, math.floor(e.left / 60)) .. " min left") or "")) end
+    elseif cmd == "setup" or cmd == "wizard" then
+        CC.OpenWizard()
+    elseif cmd == "assign" or cmd == "assignments" then
+        CC.OpenAssign(rest ~= "" and rest or nil)
+    elseif cmd == "gear" then
+        CC.OpenCheck("gear")
+    elseif cmd == "invite" or cmd == "inv" then
+        local SU = CC.SignUps
+        local nxt
+        for _, e in ipairs(SU.List()) do if not e.past and (not nxt or e.t < nxt.t) then nxt = e end end
+        if not nxt then for _, e in ipairs(SU.List()) do if not nxt or e.t > nxt.t then nxt = e end end end
+        if nxt then CC.Invite.SignUps(nxt.id, rest:lower() == "bench") else CC.Print("No raid night posted to invite from.") end
+    elseif cmd == "discord" then
+        local what = rest:lower()
+        if what == "loot" or what == "awards" then CC.Discord.ShowAwards(12)
+        elseif what == "signups" then
+            local SU = CC.SignUps
+            local l = SU.List()
+            if l[1] then CC.Discord.ShowSignUps(l[1].id) else CC.Print("No raid nights posted.") end
+        else CC.Discord.ShowStandings() end
+    elseif cmd == "decay" then
+        local WK = CC.Weekly
+        if rest:lower() == "now" then WK.Run(true)
+        else
+            local s = WK.Settings()
+            CC.Print(("Weekly decay: %s · reset %s %02d:00 · next %s · done this week: %s · /coco decay now to run it"):format(
+                s.autoDecay and "on" or "off", WK.DAYS[s.resetDay], s.resetHour, date("%a %d %b %H:%M", WK.NextReset()),
+                tostring(WK.Currency() and WK.DoneThisWeek(WK.Currency()) or false)))
+        end
     elseif cmd == "minimap" then
         local d = CC.DB()
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update")
+        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
     end
 end

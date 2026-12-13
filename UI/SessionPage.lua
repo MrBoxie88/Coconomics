@@ -28,6 +28,9 @@ local function tagsFor(it, name, c)
     for k, n in ipairs(it.tw or {}) do if n:lower() == low then out[#out + 1] = W.Hex("crown") .. "TMB #" .. k .. "|r"; break end end
     if c and c.w then out[#out + 1] = W.Hex("crown") .. "Wishlist #" .. c.w .. "|r" end
     if c and c.wh then out[#out + 1] = W.Hex("dim") .. "by whisper|r" end
+    if c and c.st then
+        out[#out + 1] = W.Hex("epic") .. (c.tk and ("wears " .. c.st .. " set piece" .. (c.st == 1 and "" or "s")) or ("set piece " .. (c.st + 1))) .. "|r"
+    end
     return #out > 0 and table.concat(out, W.Hex("mute") .. " · |r") or nil
 end
 CC.TagsFor = tagsFor
@@ -441,6 +444,12 @@ local function build(page)
     P.btnAward = W.Button(foot, "Award", 180, 40, "primary")
     P.btnAward:SetPoint("RIGHT", -22, 0)
     P.btnAward:SetScript("OnClick", function()
+        local s = CC.session
+        local it = s and s.items[selItem]
+        if it and it.awarded then
+            if not s.test then CC.AskReaward(s.id .. ":" .. selItem) end
+            return
+        end
         local pick = selCand or P.suggest
         if pick then CC:Award(selItem, pick) end
     end)
@@ -540,7 +549,8 @@ local function build(page)
             if c.b then bis = bis + 1 end
             if c.r then answered = answered + 1 end
         end
-        P.meta:SetText(CC.SlotName(loc) .. (ilvl and ilvl > 0 and (" · item level " .. ilvl) or "") .. (bis > 0 and (" · " .. W.Hex("crown") .. "BiS for " .. bis .. "|r") or ""))
+        local tok = CC.TokenClasses(it.link)
+        P.meta:SetText((tok and (W.Hex("epic") .. "Token · " .. tok .. "|r") or CC.SlotName(loc)) .. (ilvl and ilvl > 0 and (" · item level " .. ilvl) or "") .. (bis > 0 and (" · " .. W.Hex("crown") .. "BiS for " .. bis .. "|r") or ""))
 
         -- the system decides the columns, the facts and the suggested winner
         local mode = modeOf(s)
@@ -615,8 +625,9 @@ local function build(page)
 
         if it.awarded then
             P.status:SetText(W.Hex("mint") .. "Awarded to " .. it.awarded .. "|r · saved to loot history")
-            P.btnAward:SetLabel("Awarded")
-            P.btnAward:SetUsable(false); P.btnDE:SetUsable(false)
+            local canFix = CC.Ledger.CanEdit() and not s.test
+            P.btnAward:SetLabel(canFix and "Change winner" or "Awarded")
+            P.btnAward:SetUsable(canFix); P.btnDE:SetUsable(false)
         elseif not CC.AmOwner() then
             P.status:SetText("Only " .. s.owner .. " can award. Your votes go to the council.")
             P.btnAward:SetLabel("Award")

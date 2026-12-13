@@ -67,8 +67,12 @@ function WH.Parse(msg)
     if t == "loot" or t == "items" or t == "list" then return { k = "items" } end
     if t == "dkp" or t == "points" or t == "ep" or t == "gp" or t == "pr" or t == "epgp" or t == "standing" or t == "balance" then return { k = "points" } end
     if t == "pass all" or t == "all pass" or t == "passall" then return { k = "passall" } end
-    local st = t:match("^sign ?up (%a+)$") or t:match("^signup (%a+)$")
-    if st then return { k = "signup", s = st } end
+    local st, ro = t:match("^sign ?up (%a+)%s*(%a*)$")
+    if st then
+        -- "signup tank coming" works as well as "signup coming tank"
+        if CC.SignUps.RoleWord(st) and ro ~= "" then st, ro = ro, st end
+        return { k = "signup", s = st, ro = ro ~= "" and ro or nil }
+    end
     local i, n = t:match("^(%d+) bid (%d+)$")
     if not i then n, i = t:match("^bid (%d+) on (%d+)$") end
     if not i then i, n = t:match("^bid (%d+) (%d+)$") end
@@ -163,7 +167,7 @@ local function handlePoints(who)
     end
 end
 
-local function handleSignup(who, status)
+local function handleSignup(who, status, roleWord)
     local SU = CC.SignUps
     local alias = { yes = "coming", come = "coming", coming = "coming", late = "late", maybe = "tentative", tentative = "tentative",
         tent = "tentative", ["in"] = "coming", bench = "bench", standby = "bench", no = "absent", absent = "absent", out = "absent", cant = "absent" }
@@ -171,8 +175,11 @@ local function handleSignup(who, status)
     if not key then reply(who, "Sign up with 'signup coming', 'signup late', 'signup tentative', 'signup bench' or 'signup absent'."); return end
     local e = SU.Next()
     if not e then reply(who, "There's no raid night posted yet."); return end
-    SU.AnswerFor(e.id, who, key, CC.ClassOf(who))
-    reply(who, ("Signed you up as %s for %s, %s."):format(SU.VALID[key].label:lower(), e.title, date("%A %H:%M", e.t)))
+    local role = roleWord and SU.RoleWord(roleWord)
+    SU.AnswerFor(e.id, who, key, CC.ClassOf(who), role)
+    local a = e.ans[who]
+    reply(who, ("Signed you up as %s (%s) for %s, %s.%s"):format(SU.VALID[key].label:lower(), a and a.ro or "dps", e.title, date("%A %H:%M", e.t),
+        role and "" or " Add your role: 'signup coming tank', 'healer' or 'dps'."))
 end
 
 local function help(who)
@@ -181,7 +188,7 @@ local function help(who)
         reply(who, "Loot: 'loot' lists the items, then " .. WH.Examples(s) .. ". 'pass all' passes on everything.")
     end
     if L.CanEdit() then
-        reply(who, "Also: 'dkp' (your points), 'signup coming|late|tentative|bench|absent', 'bench' (join the bench)" ..
+        reply(who, "Also: 'dkp' (your points), 'signup coming|late|tentative|bench|absent' plus 'tank|healer|dps', 'inv', 'bench' (join the bench)" ..
             (CC.Reserve.IsOwner() and ", 'sr [item]' (soft reserve)" or "") .. ".")
     end
 end
@@ -226,7 +233,7 @@ function WH.Handle(msg, sender)
     recent[who] = keep
     if cmd.k == "help" then help(who)
     elseif cmd.k == "points" then handlePoints(who)
-    elseif cmd.k == "signup" then handleSignup(who, cmd.s)
+    elseif cmd.k == "signup" then handleSignup(who, cmd.s, cmd.ro)
     else handleLoot(who, cmd, s) end
     return true
 end

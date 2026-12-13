@@ -16,6 +16,7 @@ local DEF = {
     gpScale = 20, offspecPct = 25,
     -- Council + points
     hybridPoints = "epgp", hybridCharge = true,
+    antiSnipe = 10,   -- seconds; a bid this close to the end of an open auction adds time (0 = off)
 }
 function P.Rules()
     local s = L.Settings()
@@ -27,7 +28,7 @@ end
 function P.Snapshot()
     local s = P.Rules()
     return { style = s.style, min = s.minBid, step = s.bidStep, max = s.maxPct, zs = s.zeroSum and true or nil,
-        scale = s.gpScale, os = s.offspecPct, base = s.baseGP, minEP = s.minEP, hp = s.hybridPoints, hc = s.hybridCharge and true or nil }
+        scale = s.gpScale, os = s.offspecPct, base = s.baseGP, minEP = s.minEP, hp = s.hybridPoints, hc = s.hybridCharge and true or nil, sn = s.antiSnipe }
 end
 
 ------------------------------------------------------------------------

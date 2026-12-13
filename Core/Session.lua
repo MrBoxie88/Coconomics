@@ -138,7 +138,7 @@ local function readRules(r)
     local style = (r.style == "open" or r.style == "sealed" or r.style == "second") and r.style or "second"
     return { style = style, min = num(r.min, 0, 100000, 10), step = num(r.step, 1, 10000, 5), max = num(r.max, 1, 100, 100),
         zs = r.zs == true, scale = num(r.scale, 0.1, 10000, 20), os = num(r.os, 0, 100, 25), base = num(r.base, 0, 100000, 100),
-        minEP = num(r.minEP, 0, 1000000, 0), hp = (r.hp == "dkp") and "dkp" or "epgp", hc = r.hc == true }
+        minEP = num(r.minEP, 0, 1000000, 0), hp = (r.hp == "dkp") and "dkp" or "epgp", hc = r.hc == true, sn = num(r.sn, 0, 30, 10) }
 end
 
 ------------------------------------------------------------------------
@@ -381,22 +381,25 @@ function CC:Award(i, winner, price)
     end
     local msg = { id = s.id, i = i, w = winner, r = resp, cl = c and c.c, v = CC.VoteCount(it, winner), of = #s.council, n = c and c.n,
         cu = cur, p = cost }
-    -- the ledger: the winner pays, and with zero-sum DKP the rest of the raid gets it
+    -- the ledger: the winner pays, and with zero-sum DKP the rest of the raid gets it.
+    -- The entry ids go to the loot history, so the award can be undone or given to someone else.
     if cur and cost and cost > 0 and not s.test then
         local L = CC.Ledger
         local boss = it.boss
+        local le = {}
         if cur == "dkp" then
-            L.Award("dkp", { winner }, -cost, "Item", { k = "item", l = it.link, b = boss })
+            le[#le + 1] = L.Award("dkp", { winner }, -cost, "Item", { k = "item", l = it.link, b = boss })
             if s.rules and s.rules.zs then
                 local others = {}
                 for _, n in ipairs(L.RaidNames()) do if n ~= winner then others[#others + 1] = n end end
                 if #others > 0 then
-                    L.Award("dkp", others, math.floor(cost / #others * 100) / 100, "Zero-sum share", { b = boss })
+                    le[#le + 1] = L.Award("dkp", others, math.floor(cost / #others * 100) / 100, "Zero-sum share", { b = boss })
                 end
             end
         else
-            L.Award("gp", { winner }, cost, "Item", { k = "item", l = it.link, b = boss })
+            le[#le + 1] = L.Award("gp", { winner }, cost, "Item", { k = "item", l = it.link, b = boss })
         end
+        msg.le = le
     end
     if s.test then
         CC:Fire("COMM", "AW", msg, CC.Me(), "LOCAL")
@@ -508,12 +511,93 @@ local function addHistory(s, it, i, msg)
         v = tonumber(msg.v) or 0, of = tonumber(msg.of) or 0, b = it.boss, z = zone, o = s.owner,
         n = type(msg.n) == "string" and msg.n:sub(1, 120) or nil,
         p = tonumber(msg.p), cu = (msg.cu == "dkp" or msg.cu == "gp") and msg.cu or nil,
+        le = type(msg.le) == "table" and msg.le or nil,
     })
     while #h > 3000 do table.remove(h) end
     CC:Fire("HISTORY")
 end
 
 function CC.History() return CC.DB().history end
+
+------------------------------------------------------------------------
+-- fixing an award: give it to someone else, or undo it. Points go back through the ledger
+-- (the old charge is undone, the new winner is charged), and the loot history follows everywhere.
+------------------------------------------------------------------------
+function CC.FindAward(key)
+    for i, e in ipairs(CC.History()) do if e.k == key then return e, i end end
+end
+local function applyFix(key, w, p, le, by, del)
+    local e, idx = CC.FindAward(key)
+    -- an award still in the open session changes there too
+    local s = CC.session
+    local sid, i = key:match("^(.*):(%d+)$")
+    local it = s and s.id == sid and s.items[tonumber(i)]
+    if del then
+        if idx then table.remove(CC.History(), idx) end
+        if it then it.awarded, it.awardResp = nil, nil end
+    elseif e then
+        e.re, e.w, e.p, e.le = e.w, w, p or e.p, le or e.le
+        e.c = CC.ClassOf(w) or e.c
+        e.fix = by
+        if it then it.awarded = w end
+    end
+    -- the item to trade follows the new winner
+    for _, x in ipairs(CC.toTrade) do
+        if e and CC.SameItem(x.link, e.l) and x.who == (e.re or "") then x.who = w end
+    end
+    CC:Fire("HISTORY"); CC:Fire("UPDATE"); CC:Fire("TRADE")
+end
+
+-- newWinner nil or "" undoes the award (and refunds); price nil keeps the old price
+function CC.Reaward(key, newWinner, newPrice)
+    local L = CC.Ledger
+    if not L.CanEdit() then CC.Print("Only officers can change an award."); return false end
+    local e = CC.FindAward(key)
+    if not e then CC.Print("That award isn't in the loot history."); return false end
+    newWinner = newWinner and CC.Trim(newWinner) ~= "" and CC.Plans.Name(newWinner) or nil
+    if newWinner and newWinner == e.w and (newPrice == nil or newPrice == e.p) then return false end
+    local le = e.le or {}
+    local newLe
+    if newWinner then
+        -- undo the old winner's charge; zero-sum shares stay with the raid
+        if le[1] and not L.IsUndone(le[1]) then L.Undo(le[1]) end
+        local price = newPrice or e.p
+        newLe = {}
+        if e.cu and price and price > 0 then
+            newLe[1] = L.Award(e.cu, { newWinner }, e.cu == "dkp" and -price or price, "Item (re-awarded)", { k = "item", l = e.l, b = e.b })
+        end
+        for k = 2, #le do newLe[#newLe + 1] = le[k] end
+        local old = e.w
+        local msg = { k = key, w = newWinner, p = price, le = newLe, by = CC.Me() }
+        applyFix(key, newWinner, price, newLe, CC.Me())
+        CC.Send("HX", msg, "GUILD")
+        if CC.GroupChannel() then CC.SendGroup("HX", msg) end
+        local ch = CC.GroupChannel()
+        if ch and CC.DB().announce then
+            pcall(SendChatMessage, ("%s re-awarded to %s (was %s)%s"):format(e.l, newWinner, old, (e.cu and price and price > 0) and (" for " .. price .. " " .. (e.cu == "dkp" and "DKP" or "GP")) or ""), ch)
+        end
+        CC.Print(("%s now goes to %s (was %s).%s"):format(e.l, newWinner, old, le[1] and (" " .. old .. " got the points back.") or ""))
+    else
+        for _, id in ipairs(le) do if id and not L.IsUndone(id) then L.Undo(id) end end
+        local msg = { k = key, del = true, by = CC.Me() }
+        CC.Print(("Award of %s to %s undone%s."):format(e.l, e.w, #le > 0 and ", points refunded" or ""))
+        applyFix(key, nil, nil, nil, CC.Me(), true)
+        CC.Send("HX", msg, "GUILD")
+        if CC.GroupChannel() then CC.SendGroup("HX", msg) end
+    end
+    return true
+end
+function CC.AskReaward(key)
+    local e = CC.FindAward(key)
+    if not e then return end
+    CC.W.Prompt("Change award · " .. CC.ItemName(e.l),
+        ("Now: %s%s. Type a new winner, and a price if it changes (\"Shivv\" or \"Shivv, 40\"). Leave it empty to undo the award and refund."):format(
+            e.w, e.p and (" for " .. e.p .. " " .. (e.cu == "gp" and "GP" or "DKP")) or ""),
+        "", "Save", function(v)
+            local name, price = CC.Trim(v or ""):match("^([^,]*),?%s*(%d*)$")
+            CC.Reaward(key, name, tonumber(price))
+        end)
+end
 
 -- awards per player in the last `days` days (BiS answers counted apart)
 function CC.LootCounts(days)
@@ -642,6 +726,7 @@ handlers.RS = function(d, who)
                 c.b = gear.b == true
                 c.l = tonumber(gear.l)
                 c.w = tonumber(gear.w)
+                c.st, c.tk = tonumber(gear.st), gear.tk == true or nil
             end
             c.c = type(d.c) == "string" and d.c or c.c
             c.rk = type(d.rk) == "string" and d.rk or c.rk
@@ -696,6 +781,15 @@ handlers.AW = function(d, who)
     if all and s.owner == CC.Me() and not s.test then
         CC.Print("Every item is awarded. End the session from the council window when you are done.")
     end
+end
+
+handlers.HX = function(d, who)
+    if who == CC.Me() or type(d.k) ~= "string" or not CC.Ledger.IsOfficer(who) then return end
+    if d.del then applyFix(d.k, nil, nil, nil, who, true); return end
+    if type(d.w) ~= "string" then return end
+    local le = {}
+    if type(d.le) == "table" then for k = 1, math.min(#d.le, 4) do if type(d.le[k]) == "string" then le[#le + 1] = d.le[k] end end end
+    applyFix(d.k, d.w, tonumber(d.p), le, who)
 end
 
 handlers.SE = function(d, who)

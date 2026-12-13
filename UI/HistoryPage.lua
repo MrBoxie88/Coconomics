@@ -14,6 +14,9 @@ local function build(page)
     local filter = ""
     local head = CC.PageHeader(page, "Loot history", "Every award, newest first")
     local exp = head:AddRight(W.Button(page, "Export CSV", 108, 36, "ghost"))
+    local disc = head:AddRight(W.Button(page, "Discord", 92, 36, "ghost"))
+    W.Tip(disc, "Copy for Discord", "Tonight's loot (the last 12 hours), boss by boss, ready to paste into Discord.")
+    disc:SetScript("OnClick", function() CC.Discord.ShowAwards(12) end)
     local sync = head:AddRight(W.Button(page, "Sync from officer", 140, 36, "ghost"))
     local search = head:AddRight(W.Input(page, 220, "Search player or item", nil, function(t) filter = CC.Trim(t):lower(); page.refresh() end))
 
@@ -61,7 +64,8 @@ local function build(page)
             GameTooltip:SetHyperlink(e.l)
             if e.n then GameTooltip:AddLine(" "); GameTooltip:AddLine("Note: " .. e.n, 0.85, 0.8, 0.71, true) end
             if e.o then GameTooltip:AddLine("Awarded by " .. e.o, 0.6, 0.54, 0.44) end
-            GameTooltip:AddLine("Right-click to remove", 0.6, 0.54, 0.44)
+            if e.re then GameTooltip:AddLine("Re-awarded from " .. e.re .. (e.fix and (" by " .. e.fix) or ""), 0.96, 0.64, 0.35) end
+            GameTooltip:AddLine(CC.Ledger.CanEdit() and "Right-click: change the winner or undo · Shift+right-click: remove from your list" or "Shift+right-click: remove from your list", 0.6, 0.54, 0.44)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
@@ -73,8 +77,10 @@ local function build(page)
                     local h = CC.History()
                     for i, x in ipairs(h) do if x == e then table.remove(h, i); break end end
                     CC:Fire("HISTORY")
+                elseif CC.Ledger.CanEdit() and e.k then
+                    CC.AskReaward(e.k)
                 else
-                    CC.Print("Shift + right-click removes an award from the history.")
+                    CC.Print("Shift + right-click removes an award from your loot history.")
                 end
             end
         end)

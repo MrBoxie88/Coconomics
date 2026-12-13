@@ -11,7 +11,7 @@ local function build(page)
     local head = CC.PageHeader(page, "Sign-ups", "Raid nights and who is coming")
     local post = head:AddRight(W.Button(page, "Post a raid night", 150, 36, "primary", "plus"))
     post:SetScript("OnClick", function()
-        W.Prompt("Post a raid night", "Name and time, like \"BWL @ Fri 19:30\" or \"MC @ 2026-12-12 20:00\". Everyone in the guild with Coconomics sees it.",
+        W.Prompt("Post a raid night", "Name and time, like \"BWL @ Fri 19:30\" or \"MC @ 2026-12-12 20:00\". Add role targets as \"BWL (2/6/17) @ Fri 19:30\" (tanks/healers/DPS). Everyone in the guild with Coconomics sees it.",
             "Raid @ " .. date("%a", time() + 86400) .. " " .. (CC.RaidNight.Settings().startTime or "19:30"), "Post", function(v)
                 local title, when = v:match("^(.-)%s*@%s*(.+)$")
                 if not title then title, when = v, "" end
@@ -52,8 +52,8 @@ local function build(page)
     -- right: the selected night
     local body = CreateFrame("Frame", nil, page)
     body:SetPoint("TOPLEFT", left, "TOPRIGHT"); body:SetPoint("BOTTOMRIGHT")
-    local bt = W.Text(body, 22, "text", "head"); bt:SetPoint("TOPLEFT", 24, -20); bt:SetPoint("RIGHT", -300, 0)
-    local bs = W.Text(body, 12, "dim"); bs:SetPoint("TOPLEFT", bt, "BOTTOMLEFT", 0, -6); bs:SetPoint("RIGHT", -300, 0)
+    local bt = W.Text(body, 22, "text", "head"); bt:SetPoint("TOPLEFT", 24, -20); bt:SetPoint("RIGHT", -480, 0)
+    local bs = W.Text(body, 12, "dim"); bs:SetPoint("TOPLEFT", bt, "BOTTOMLEFT", 0, -6); bs:SetPoint("RIGHT", -480, 0)
     local del = W.Button(body, "Delete", 80, 32, "danger"); del:SetPoint("TOPRIGHT", -22, -22)
     del:SetScript("OnClick", function() if selId then W.Confirm("Delete raid night", "Remove this raid night for everyone?", "Delete", function() SU.Delete(selId) end) end end)
     local toBench = W.Button(body, "Fill the bench", 120, 32, "ghost"); toBench:SetPoint("RIGHT", del, "LEFT", -8, 0)
@@ -62,6 +62,26 @@ local function build(page)
     local toGroups = W.Button(body, "Make groups", 120, 32, "ghost"); toGroups:SetPoint("RIGHT", toBench, "LEFT", -8, 0)
     W.Tip(toGroups, "Make groups", "A new group setup from everyone coming or late, five to a group.")
     toGroups:SetScript("OnClick", function() if selId and SU.ToGroups(selId) then CC.Open("groups") end end)
+    local inv = W.Button(body, "Invite sign-ups", 130, 32, "primary"); inv:SetPoint("RIGHT", toGroups, "LEFT", -8, 0)
+    W.Tip(inv, "Invite sign-ups", "Invites everyone coming or late who's online and not in the group yet. Shift-click to add the bench.")
+    inv:SetScript("OnClick", function() if selId then CC.Invite.SignUps(selId, IsShiftKeyDown and IsShiftKeyDown()) end end)
+
+    -- the roles the night needs, and mine
+    local comp = CreateFrame("Frame", nil, body)
+    comp:SetPoint("TOPLEFT", 22, -158); comp:SetPoint("TOPRIGHT", -22, -158); comp:SetHeight(46)
+    W.Box(comp, "deep", "line", 10)
+    comp.parts = {}
+    for k, r in ipairs(SU.ROLES) do
+        local t = W.Text(comp, 13, "text", "bold")
+        if k == 1 then t:SetPoint("LEFT", 16, 0) else t:SetPoint("LEFT", comp.parts[k - 1], "RIGHT", 24, 0) end
+        comp.parts[k] = t
+    end
+    local disc = W.Button(comp, "Copy for Discord", 140, 32, "quiet")
+    disc:SetPoint("RIGHT", -8, 0)
+    disc:SetScript("OnClick", function() if selId then CC.Discord.ShowSignUps(selId) end end)
+    local roleSeg = W.Segmented(comp, { { "tank", "Tank" }, { "healer", "Healer" }, { "dps", "DPS" } }, function(k) SU.SetMyRole(k) end, 32)
+    roleSeg:SetPoint("RIGHT", disc, "LEFT", -12, 0)
+    local roleCap = W.Text(comp, 11, "dim"); roleCap:SetPoint("RIGHT", roleSeg, "LEFT", -8, 0); roleCap:SetText("I come as")
 
     -- my answer
     local mineBox = CreateFrame("Frame", nil, body)
@@ -98,7 +118,7 @@ local function build(page)
             row.t = W.Text(row, 12, "text", "bold"); row.t:SetPoint("LEFT", 4, 0); row.t:SetPoint("RIGHT", -4, 0)
             W.Tip(row, function(self) return self.data and self.data.note and self.data.name or nil end, function(self) return self.data and self.data.note end)
         end, function(row, d)
-            row.t:SetText(CC.Colored(d.name, d.class) .. (d.note and (W.Hex("mute") .. " *|r") or ""))
+            row.t:SetText(CC.Colored(d.name, d.class) .. W.Hex("mute") .. "  " .. (d.role == "tank" and "tank" or (d.role == "healer" and "heal" or "")) .. "|r" .. (d.note and (W.Hex("mute") .. " *|r") or ""))
         end)
         colsF[k] = l
     end
@@ -108,8 +128,8 @@ local function build(page)
     local function layout()
         local w = (body:GetWidth() or 900) - 44
         local cw = (w - 4 * 10) / 5
-        for k, f in ipairs(counts) do f:ClearAllPoints(); f:SetPoint("TOPLEFT", 22 + (k - 1) * (cw + 10), -164); f:SetWidth(cw) end
-        for k, l in ipairs(colsF) do l:ClearAllPoints(); l:SetPoint("TOPLEFT", 26 + (k - 1) * (cw + 10), -240); l:SetWidth(cw - 8); l:SetPoint("BOTTOM", 0, 16) end
+        for k, f in ipairs(counts) do f:ClearAllPoints(); f:SetPoint("TOPLEFT", 22 + (k - 1) * (cw + 10), -216); f:SetWidth(cw) end
+        for k, l in ipairs(colsF) do l:ClearAllPoints(); l:SetPoint("TOPLEFT", 26 + (k - 1) * (cw + 10), -292); l:SetWidth(cw - 8); l:SetPoint("BOTTOM", 0, 16) end
     end
     body:SetScript("OnSizeChanged", layout)
 
@@ -128,6 +148,7 @@ local function build(page)
         for _, f in ipairs(counts) do f:SetShown(show) end
         for _, l in ipairs(colsF) do l:SetShown(show) end
         del:SetShown(show and can); toBench:SetShown(show and can); toGroups:SetShown(show and can)
+        inv:SetShown(show and (can or CC.CanLead())); comp:SetShown(show)
         empty:SetText(show and "" or "Nothing selected.")
         if not e then return end
         bt:SetText(e.title)
@@ -138,6 +159,14 @@ local function build(page)
         local mine = SU.Mine(e)
         mnote:SetText(mine and ("Answered " .. CC.Ago(mine.t)) or "Let the officers know")
         for _, b in ipairs(myBtns) do b:SetOn(mine and mine.s == b.key) end
+        -- roles against the night's targets
+        local rc, tg = SU.RoleCounts(e), SU.Targets(e)
+        for k, r in ipairs(SU.ROLES) do
+            local have, want = rc[r.key], tg[r.key] or 0
+            local col = want == 0 and "sub" or (have >= want and "mint" or (have >= want * 0.75 and "sunset" or "coral"))
+            comp.parts[k]:SetText(W.Hex("dim") .. r.plural .. "|r  " .. W.Hex(col) .. have .. (want > 0 and (" / " .. want) or "") .. "|r")
+        end
+        roleSeg:Select(SU.MyRole())
         for k, s in ipairs(SU.STATUS) do
             counts[k].v:SetText(c[s.key])
             colsF[k]:SetData(SU.Names(e, s.key))
