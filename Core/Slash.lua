@@ -79,7 +79,7 @@ SlashCmdList.COCONOMICS = function(msg)
         for _, e in ipairs(l) do CC.Print(("%s for %s%s"):format(e.link, e.who, e.left and (" · " .. math.max(0, math.floor(e.left / 60)) .. " min left") or "")) end
     elseif cmd == "officer" or cmd == "officers" then
         local GS = CC.GuildSystem
-        local op, who = rest:match("^(%a+)%s+(%S+)")
+        local op, who = rest:match("^(%a+)%s+(.-)%s*$")
         op = op and op:lower()
         if op == "add" or op == "remove" then
             local list, out, found = GS.Admins(), {}, false

@@ -20,16 +20,50 @@ CC.Fojji = Fojji
 ------------------------------------------------------------------------
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
 function CC.Readable(v) if v == nil or secret(v) then return nil end return v end
--- a character's own name: no realm, and nothing after a space (WoW Forever can send
--- "Name Surname" in chat and addon messages, while UnitName gives just "Name")
+-- a character's name without the realm. WoW Forever has surnames, and two players can share
+-- a first name, so "Ice Broccoli" stays "Ice Broccoli". Chat and addon messages carry the
+-- surname; UnitName and the rosters may not, so names are compared with CC.SameName.
 function CC.Short(n)
     n = CC.Readable(n)
     if type(n) ~= "string" then return nil end
     n = (strsplit("-", n))
-    n = n:match("^%s*(%S+)") or n
+    n = n:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+    if n == "" then return nil end
     return n
 end
-function CC.Me() return CC.Short(UnitName("player")) end
+function CC.FirstName(n) return n and (n:match("^(%S+)") or n) end
+function CC.HasSurname(n) return n ~= nil and n:find(" ") ~= nil end
+-- the same player: equal, or one of them has no surname and the first names match
+function CC.SameName(a, b)
+    if not a or not b then return false end
+    if a == b then return true end
+    if CC.HasSurname(a) and CC.HasSurname(b) then return false end
+    return CC.FirstName(a) == CC.FirstName(b)
+end
+
+-- my own name with my surname: the game's UnitName leaves it out, so Comm learns it from the
+-- server (the name my own messages come back with) and it's kept per character
+local myFull
+function CC.Me()
+    if myFull then return myFull end
+    local base = CC.Short(UnitName("player"))
+    local d = CoconomicsDB and CoconomicsDB.myNames
+    local saved = d and base and d[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")]
+    if saved and CC.FirstName(saved) == base then myFull = saved; return saved end
+    return base
+end
+function CC.SetMyName(full)
+    full = CC.Short(full)
+    local base = CC.Short(UnitName("player"))
+    if not full or not base or CC.FirstName(full) ~= CC.FirstName(base) or full == myFull then return end
+    local old = CC.Me()
+    myFull = full
+    if CoconomicsDB then
+        CoconomicsDB.myNames = CoconomicsDB.myNames or {}
+        CoconomicsDB.myNames[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")] = full
+    end
+    if old ~= full then CC:Fire("MYNAME", full, old) end
+end
 function CC.Print(msg)
     print("|cff3fc7b3Coco|r|cfff4a259nomics|r: " .. tostring(msg))
 end
@@ -183,9 +217,14 @@ end
 -- name -> unit for everyone in the group
 function CC.UnitFor(name)
     if not name then return nil end
+    if name == CC.Me() then return "player" end
+    local loose
     for _, u in ipairs(CC.GroupUnits()) do
-        if CC.Short(UnitName(u)) == name then return u end
+        local n = CC.Short(UnitName(u))
+        if n == name then return u end
+        if not loose and CC.SameName(n, name) then loose = u end
     end
+    return loose
 end
 
 function CC.GroupSize()
@@ -211,7 +250,7 @@ end
 function CC.CanLead(name)
     name = name or CC.Me()
     if not (IsInGroup and IsInGroup()) then return name == CC.Me() end
-    if CC.MasterLooter() == name then return true end
+    if CC.SameName(CC.MasterLooter(), name) then return true end
     local u = CC.UnitFor(name)
     if not u then return false end
     return (UnitIsGroupLeader and UnitIsGroupLeader(u)) or (UnitIsGroupAssistant and UnitIsGroupAssistant(u)) or false
@@ -222,7 +261,7 @@ local rankCache, rankStamp = {}, -1000
 function CC.GuildRank(name)
     if not (IsInGuild and IsInGuild()) then return nil end
     -- your own rank comes straight from the game, no roster needed
-    if name == CC.Me() and GetGuildInfo then
+    if (name == CC.Me() or name == CC.Short(UnitName("player"))) and GetGuildInfo then
         local _, rankName, rankIndex = GetGuildInfo("player")
         if rankIndex then return rankIndex, rankName end
     end
@@ -235,8 +274,23 @@ function CC.GuildRank(name)
             if n then rankCache[n] = { index = rankIndex, name = rankName, class = class, online = online } end
         end
     end
-    local r = rankCache[name]
+    local r = CC.RosterEntry(name)
     if r then return r.index, r.name end
+end
+-- the roster may list names with or without surnames: match either way
+function CC.RosterEntry(name)
+    if not name then return nil end
+    local r = rankCache[name]
+    if r then return r end
+    if CC.HasSurname(name) then return rankCache[CC.FirstName(name)] end
+    local found
+    for n, x in pairs(rankCache) do
+        if CC.FirstName(n) == name then
+            if found then return nil end   -- two players with this first name: can't tell
+            found = x
+        end
+    end
+    return found
 end
 
 -- class token for a name: group first, then guild roster
@@ -244,12 +298,12 @@ function CC.ClassOf(name)
     local u = CC.UnitFor(name)
     if u then return select(2, UnitClass(u)) end
     CC.GuildRank(name)
-    local r = rankCache[name]
+    local r = CC.RosterEntry(name)
     return r and r.class
 end
 function CC.GuildOnline(name)
     CC.GuildRank(name)
-    local r = rankCache[name]
+    local r = CC.RosterEntry(name)
     return r and r.online
 end
 function CC.ForgetRoster() rankStamp = -1000 end

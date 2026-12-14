@@ -41,7 +41,7 @@ function GS.Admins() return GS.Data().admins or {} end
 function GS.IsAdmin(name)
     if not name or not GS.InGuild() then return false end
     name = CC.Short(name):lower()
-    for _, n in ipairs(GS.Admins()) do if n:lower() == name then return true end end
+    for _, n in ipairs(GS.Admins()) do if CC.SameName(n:lower(), name) then return true end end
     return false
 end
 function GS.OfficersBy() local g = GS.Data(); return g.oby, g.ot end
@@ -51,7 +51,7 @@ local function cleanAdmins(list)
     if type(list) ~= "table" then return out end
     for i = 1, math.min(#list, 30) do
         local n = type(list[i]) == "string" and CC.Short(CC.Trim(list[i])) or nil
-        if n and n ~= "" and #n <= 24 and not n:find("[%s,;]") then
+        if n and n ~= "" and #n <= 40 and not n:find("[,;]") then
             n = n:sub(1, 1):upper() .. n:sub(2)
             if not seen[n:lower()] then seen[n:lower()] = true; out[#out + 1] = n end
         end
@@ -60,7 +60,7 @@ local function cleanAdmins(list)
 end
 GS.ParseNames = function(text)
     local list = {}
-    for n in (text or ""):gmatch("[^,;%s]+") do list[#list + 1] = n end
+    for n in (text or ""):gmatch("[^,;]+") do list[#list + 1] = n end
     return cleanAdmins(list)
 end
 

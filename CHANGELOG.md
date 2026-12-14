@@ -2,7 +2,10 @@
 
 ## 0.8.3
 
-- Fixed players showing twice on sign-ups (and anywhere else names are shown): WoW Forever sends some names with a surname, like "Ice Broccoli", which is now treated as "Ice". Old raid nights are cleaned up on login, keeping each player's latest answer
+- WoW Forever surnames: players are told apart by first name and surname, so two players with the same first name stay separate
+- Fixed players showing twice on sign-ups: the game gives your own name without your surname, so your own messages coming back from the server counted as someone else. Coconomics now learns your full name from the server when you log in
+- Old raid nights are cleaned up: an answer saved under a bare first name moves to the one player with that first name and a surname
+- Add player and `/coco officer add` take a full name with surname
 
 ## 0.8.2
 

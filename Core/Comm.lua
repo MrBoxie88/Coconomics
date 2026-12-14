@@ -76,6 +76,9 @@ end
 -- sending
 ------------------------------------------------------------------------
 local queue, ticking, serial = {}, false, 0
+-- what I sent lately: my own messages come back from the server with my full name (surname
+-- included), which is how Coconomics learns it
+local sentIds = {}
 
 local function sendOne(item)
     local api = C_ChatInfo
@@ -113,6 +116,7 @@ function CC.Send(kind, data, channel, target)
     end
     if not channel then return true end
     serial = (serial % 4095) + 1
+    sentIds[kind .. ":" .. serial] = GetTime()
     local total = math.max(1, math.ceil(#payload / SLICE))
     for i = 1, total do
         queue[#queue + 1] = {
@@ -154,14 +158,27 @@ local function deliver(kind, text, who, channel)
     CC:Fire("COMM", kind, data, who, channel)
 end
 
+local myProbe
 local function receive(prefix, text, channel, sender)
     prefix, text, channel, sender = CC.Readable(prefix), CC.Readable(text), CC.Readable(channel), CC.Readable(sender)
     if prefix ~= PREFIX or type(text) ~= "string" or type(sender) ~= "string" or not CHANNELS[channel] then return end
     local who = CC.Short(sender)
     if not who or who == CC.Me() then return end
-    if overLimit(who) then return end
+    -- "hello me": a whisper I sent myself to learn the name the server gives me
+    local probe = text:match("^ME~(%w+)$")
+    if probe then
+        if probe == myProbe then CC.SetMyName(who) end
+        return
+    end
     local kind, id, index, total, slice = text:match("^(%w+)~(%x+)~(%x+)~(%x+)~(.*)$")
     if not kind then return end
+    -- my own message, echoed back before I knew my surname
+    local mine = CC.Short(UnitName("player"))
+    if not CC.HasSurname(CC.Me()) and CC.FirstName(who) == mine then
+        local at = sentIds[kind .. ":" .. tonumber(id, 16)]
+        if at and GetTime() - at < 30 then CC.SetMyName(who); return end
+    end
+    if overLimit(who) then return end
     index, total = tonumber(index, 16), tonumber(total, 16)
     if not index or not total or total < 1 or total > 400 or index < 1 or index > total then return end
     if total == 1 then deliver(kind, slice, who, channel); return end
@@ -199,6 +216,13 @@ f:SetScript("OnEvent", function(_, event, ...)
             C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         elseif RegisterAddonMessagePrefix then
             RegisterAddonMessagePrefix(PREFIX)
+        end
+        -- ask the server for my own full name: whisper myself
+        myProbe = tostring(math.random(100000, 999999))
+        local me = UnitName("player")
+        if me then
+            if C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, "ME~" .. myProbe, "WHISPER", me)
+            elseif SendAddonMessage then pcall(SendAddonMessage, PREFIX, "ME~" .. myProbe, "WHISPER", me) end
         end
         CC:Fire("LOGIN")
     else

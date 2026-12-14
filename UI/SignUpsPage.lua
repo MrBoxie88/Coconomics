@@ -180,15 +180,21 @@ local function build(page)
     W.Tip(add, "Add player", "Sign someone up who told you another way. Click their name after to set the role.")
     add:SetScript("OnClick", function()
         if not selId then return end
-        W.Prompt("Add player", "Name, and how they're coming: \"Thorgrim\", \"Thorgrim tank\" or \"Thorgrim healer bench\".", "", "Add", function(v)
-            local name, rest = CC.Trim(v or ""):match("^(%S+)%s*(.*)$")
-            if not name then return end
-            name = CC.Short(name); name = name:sub(1, 1):upper() .. name:sub(2)
-            local role, status
-            for w in rest:lower():gmatch("%a+") do
-                role = role or SU.RoleWord(w)
-                if SU.VALID[w] then status = w end
+        W.Prompt("Add player", "Name (with surname if they have one), then how they're coming: \"Thorgrim\", \"Thorgrim Ironhide tank\" or \"Thorgrim healer bench\".", "", "Add", function(v)
+            -- the name is every word before the first role or status word
+            local words, role, status = {}, nil, nil
+            for w in CC.Trim(v or ""):gmatch("%S+") do
+                local lw = w:lower()
+                local r = SU.RoleWord(lw)
+                if r or SU.VALID[lw] then
+                    role = role or r
+                    if SU.VALID[lw] then status = lw end
+                elseif not role and not status then
+                    words[#words + 1] = w:sub(1, 1):upper() .. w:sub(2)
+                end
             end
+            local name = CC.Short(table.concat(words, " "))
+            if not name then return end
             if SU.AnswerFor(selId, name, status or "coming", nil, role, "added by " .. CC.Me()) then
                 CC.Print(("%s added as %s."):format(name, status or "coming"))
             end

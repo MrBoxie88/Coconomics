@@ -55,7 +55,14 @@ end
 
 function CC.IsCouncil(name, s)
     s = s or CC.session
-    return s ~= nil and s.councilSet ~= nil and s.councilSet[lower(name)] == true
+    if not (s and s.councilSet and name) then return false end
+    local set = s.councilSet
+    if set[lower(name)] then return true end
+    -- the council list can have a name with or without its surname
+    if CC.HasSurname(name) then return set[lower(CC.FirstName(name))] == true end
+    local want = lower(name)
+    for n in pairs(set) do if lower(CC.FirstName(n)) == want then return true end end
+    return false
 end
 function CC.AmCouncil() return CC.IsCouncil(CC.Me()) end
 function CC.AmOwner() return CC.session ~= nil and CC.session.owner == CC.Me() end

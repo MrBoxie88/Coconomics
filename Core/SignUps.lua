@@ -87,20 +87,30 @@ function SU.Data()
     local list = d.events[key]
     -- forget nights older than two weeks
     for id, e in pairs(list) do if (e.t or 0) < time() - 14 * 86400 then list[id] = nil end end
-    -- one answer per player: "Name Surname" and "Name-Realm" are the same person as "Name"
+    -- one answer per player: an answer saved under a bare first name ("Ice", from a client that
+    -- didn't know its surname yet) belongs to the one player with that first name and a surname
+    local me, myBase = CC.Me(), CC.Short(UnitName("player"))
     for _, e in pairs(list) do
-        if e.ans and not e.namesFixed then
+        if e.ans then
+            local full = {}
+            for name in pairs(e.ans) do
+                if CC.HasSurname(name) then
+                    local f = CC.FirstName(name)
+                    full[f] = full[f] == nil and name or false   -- false: two players share it
+                end
+            end
             local moves = {}
             for name in pairs(e.ans) do
-                local short = CC.Short(name)
-                if short and short ~= name then moves[#moves + 1] = { name, short } end
+                if not CC.HasSurname(name) then
+                    local to = (name == myBase and CC.HasSurname(me)) and me or full[name]
+                    if to then moves[#moves + 1] = { name, to } end
+                end
             end
             for _, m in ipairs(moves) do
                 local a, have = e.ans[m[1]], e.ans[m[2]]
                 if not have or (a.t or 0) > (have.t or 0) then e.ans[m[2]] = a end
                 e.ans[m[1]] = nil
             end
-            e.namesFixed = true
         end
     end
     return list
@@ -349,6 +359,7 @@ CC:On("COMM", function(kind, d, who, channel)
 end)
 
 -- after login: catch up, and remind about nights I haven't answered
+CC:On("MYNAME", function() CC:Fire("SIGNUPS") end)
 CC:On("LOGIN", function()
     C_Timer.After(12, function()
         if IsInGuild and IsInGuild() then CC.Send("EQ", {}, "GUILD") end
