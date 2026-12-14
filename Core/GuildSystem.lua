@@ -27,6 +27,58 @@ function GS.Locked()
 end
 function GS.SetBy() local g = GS.Data(); return g.by, g.t end
 
+------------------------------------------------------------------------
+-- officers: the guild master sets the officer rank and any extra names, for the whole guild
+------------------------------------------------------------------------
+function GS.AmGM()
+    if not GS.InGuild() then return false end
+    if IsGuildLeader and IsGuildLeader() then return true end
+    return CC.GuildRank(CC.Me()) == 0
+end
+-- the rank that counts as officer (nil until the guild master has set one)
+function GS.OfficerRank() return GS.Data().rank end
+function GS.Admins() return GS.Data().admins or {} end
+function GS.IsAdmin(name)
+    if not name or not GS.InGuild() then return false end
+    name = CC.Short(name):lower()
+    for _, n in ipairs(GS.Admins()) do if n:lower() == name then return true end end
+    return false
+end
+function GS.OfficersBy() local g = GS.Data(); return g.oby, g.ot end
+
+local function cleanAdmins(list)
+    local out, seen = {}, {}
+    if type(list) ~= "table" then return out end
+    for i = 1, math.min(#list, 30) do
+        local n = type(list[i]) == "string" and CC.Short(CC.Trim(list[i])) or nil
+        if n and n ~= "" and #n <= 24 and not n:find("[%s,;]") then
+            n = n:sub(1, 1):upper() .. n:sub(2)
+            if not seen[n:lower()] then seen[n:lower()] = true; out[#out + 1] = n end
+        end
+    end
+    return out
+end
+GS.ParseNames = function(text)
+    local list = {}
+    for n in (text or ""):gmatch("[^,;%s]+") do list[#list + 1] = n end
+    return cleanAdmins(list)
+end
+
+local function applyOfficers(rank, admins, by, t)
+    local g = GS.Data()
+    g.rank, g.admins, g.oby, g.ot = rank, admins, by, t
+    CC:Fire("SYSTEM", CC.DB().system)   -- pages and settings redraw for the new officers
+end
+
+function GS.SetOfficers(rank, admins)
+    if not GS.AmGM() then CC.Print("Only the guild master can change who counts as an officer."); return false end
+    rank = math.max(0, math.min(9, math.floor(tonumber(rank) or 1)))
+    admins = cleanAdmins(admins)
+    applyOfficers(rank, admins, CC.Me(), math.max(time(), (GS.Data().ot or 0) + 1))
+    CC.Send("GO", { r = rank, a = admins, t = GS.Data().ot, by = CC.Me() }, "GUILD")
+    return true
+end
+
 -- whether the guild's system uses points (DKP or EP/GP)
 function GS.UsesPoints(sys)
     sys = sys or CC.DB().system
@@ -76,6 +128,24 @@ end
 
 -- messages from officers that came before the guild roster was known wait for it
 local waiting = {}
+-- officer lists come from the guild master, or are passed on by an officer
+local function takeOfficers(d, who)
+    local by = type(d.by) == "string" and CC.Short(d.by) or who
+    local r = tonumber(d.r)
+    if not r or r < 0 or r > 9 or r % 1 ~= 0 then return end
+    local byRank, whoOff = CC.GuildRank(by), (by == who) or L.IsOfficer(who)
+    if byRank == nil or whoOff == nil then waiting[#waiting + 1] = { d, who, "GO" }; return end
+    if byRank ~= 0 or not whoOff then return end
+    local t = tonumber(d.t) or 0
+    if t <= (GS.Data().ot or 0) then return end
+    local was = L.IsOfficer(CC.Me()) == true
+    applyOfficers(r, cleanAdmins(d.a), by, t)
+    local now = L.IsOfficer(CC.Me()) == true
+    if was ~= now then
+        CC.Print(now and ("%s made you an officer in Coconomics: you can change its settings now."):format(by)
+            or ("%s changed the officers: Coconomics settings are read-only for you now."):format(by))
+    end
+end
 local function take(d, who)
     if not VALID[d.s] then return end
     local off = L.IsOfficer(who)
@@ -90,10 +160,15 @@ CC:On("COMM", function(kind, d, who, channel)
     if channel == "LOCAL" or who == CC.Me() then return end
     if kind == "GS" then
         take(d, who)
+    elseif kind == "GO" then
+        takeOfficers(d, who)
     elseif kind == "GQ" then
         local g = GS.Data()
         if g.sys and L.CanEdit() then
             C_Timer.After(math.random(5, 40) / 10, function() CC.Send("GS", { s = g.sys, t = g.t, by = g.by }, "WHISPER", who) end)
+        end
+        if g.rank and g.oby and L.CanEdit() then
+            C_Timer.After(math.random(5, 40) / 10, function() CC.Send("GO", { r = g.rank, a = g.admins or {}, t = g.ot, by = g.oby }, "WHISPER", who) end)
         end
     end
 end)
@@ -108,6 +183,10 @@ CC:On("LOGIN", function()
     C_Timer.After(25, function()
         local list = waiting
         waiting = {}
-        for _, x in ipairs(list) do take(x[1], x[2]) end
+        for _, x in ipairs(list) do if x[3] == "GO" then takeOfficers(x[1], x[2]) else take(x[1], x[2]) end end
+    end)
+    -- a guild master who never set officers: the rank they already use becomes the guild's
+    C_Timer.After(40, function()
+        if GS.AmGM() and GS.OfficerRank() == nil then GS.SetOfficers(L.Settings().officerRank or 1, {}) end
     end)
 end)

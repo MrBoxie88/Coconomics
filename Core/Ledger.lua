@@ -66,8 +66,12 @@ function L.IsOfficer(name)
     if name == CC.Me() and IsGuildLeader and IsGuildLeader() then return true end
     local idx = CC.GuildRank(name)
     if idx == 0 then return true end
+    local GS = CC.GuildSystem
+    -- names the guild master added count whatever their rank
+    if GS and GS.IsAdmin(name) then return true end
     if idx == nil then return nil end   -- unknown yet (roster not loaded)
-    return idx <= (L.Settings().officerRank or 1)
+    -- the guild master's officer rank for the guild; before one is set, the old per-client setting
+    return idx <= ((GS and GS.OfficerRank()) or L.Settings().officerRank or 1)
 end
 function L.CanEdit() return L.Ready() and L.IsOfficer(CC.Me()) == true end
 

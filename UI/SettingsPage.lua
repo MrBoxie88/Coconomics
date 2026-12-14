@@ -64,11 +64,11 @@ local function build(page)
 
     local answers = W.Card(body, "Answers")
     local timeout = W.Stepper(body, 15, 300, 15, function(v) d.timeout = v end, function(v) return v .. " s" end)
-    answers:Row("Time to answer", "Raiders see a countdown", timeout)
+    x.rTimeout = answers:Row("Time to answer", "Raiders see a countdown", timeout)
     local pass = W.Switch(body, function(v) d.passOnTimeout = v end)
-    answers:Row("Pass when time runs out", "Unanswered items count as Pass", pass)
+    x.rPass = answers:Row("Pass when time runs out", "Unanswered items count as Pass", pass)
     local q = W.Stepper(body, 2, 5, 1, function(v) d.minQuality = v end, function(v) return QUALITY[v] or tostring(v) end)
-    answers:Row("Council items from", "Lower quality is left to normal loot", q)
+    x.rQuality = answers:Row("Council items from", "Lower quality is left to normal loot", q)
     local autoPass = W.Switch(body, function(v) d.autoPass = v end)
     answers:Row("Pass on items I can't use", "Wrong armour, weapon or class: passed for you", autoPass)
 
@@ -88,10 +88,31 @@ local function build(page)
 
     local L = CC.Ledger
     local P = L.Settings()
+    -- who runs the loot: the guild master decides for everyone
+    local GS = CC.GuildSystem
+    x.off = W.Card(body, "Officers", "Officers change these settings, run sessions and edit points. The guild master decides who they are.")
+    x.offRank = W.Stepper(body, 0, 9, 1, function(v)
+        if GS.InGuild() then GS.SetOfficers(v, GS.Admins()) else P.officerRank = v end
+        L.Changed(); page.refresh()
+    end, function(v) return CC.RankName(v) end)
+    x.offRank:SetWidth(200)
+    x.rOffRank = x.off:Row("Officer rank", "This guild rank and every rank above it", x.offRank)
+    x.offNames = W.Input(body, 220, "Name, Name", function(t)
+        if not GS.AmGM() then return end
+        local rank = GS.OfficerRank() or P.officerRank or 1
+        GS.SetOfficers(rank, GS.ParseNames(t)); L.Changed(); page.refresh()
+    end)
+    x.rOffNames = x.off:Row("Also officers", "Players added by name, whatever their rank", x.offNames)
+    -- what everyone else sees in place of the controls
+    x.offRankT = W.Text(body, 13, "text", "bold"); x.offRankT:SetHeight(20)
+    x.rOffRankT = x.off:Row("Officer rank", "Set by the guild master", x.offRankT)
+    x.offNamesT = W.Text(body, 12, "sub"); x.offNamesT:SetHeight(20); x.offNamesT:SetWidth(240); x.offNamesT:SetJustifyH("RIGHT")
+    x.offNamesT:SetWordWrap(false)
+    x.rOffNamesT = x.off:Row("Also officers", "Added by name", x.offNamesT)
+    x.offYou = W.Text(body, 12, "dim"); x.offYou:SetWidth(200); x.offYou:SetJustifyH("RIGHT")
+    x.rOffYou = x.off:Row("You", "", x.offYou)
+
     local points = W.Card(body, "Points", "Used by the ledger now, and by DKP and EP/GP bidding next.")
-    local officer = W.Stepper(body, 0, 9, 1, function(v) P.officerRank = v; L.Changed() end, function(v) return CC.RankName(v) end)
-    officer:SetWidth(170)
-    x.rOfficer = points:Row("Who can change points", "This guild rank and above", officer)
     local dkpDecay = W.Stepper(body, 1, 50, 1, function(v) P.dkpDecay = v end, function(v) return v .. "%" end)
     x.rDkpDecay = points:Row("DKP decay", "Taken when an officer runs decay", dkpDecay)
     local epDecay = W.Stepper(body, 1, 50, 1, function(v) P.epgpDecay = v end, function(v) return v .. "%" end)
@@ -250,11 +271,17 @@ local function build(page)
         council.desc:SetText(votes and "Who sees the votes and notes. Raid leader and master looter are always on it."
             or (sys == "sr" and "Who sees every reserve and roll. Raid leader and master looter are always on it."
             or "Who sees every bid and answer. Raid leader and master looter are always on it."))
-        points.title:SetText(cur and "Points" or "Officers")
-        points.desc:SetText(cur and (isDKP and "DKP: earned for kills and attendance, spent on loot." or "EP/GP: effort points earn, gear points cost.")
-            or "This loot system doesn't use points. Officers still run sessions, sign-ups and the raid tools.")
-        x.rOfficer.label:SetText(cur and "Who can change points" or "Officer rank")
-        if x.rOfficer.help then x.rOfficer.help:SetText(cur and "This guild rank and above" or "This guild rank and above run the loot") end
+        points.desc:SetText(isDKP and "DKP: earned for kills and attendance, spent on loot." or "EP/GP: effort points earn, gear points cost.")
+        -- officers: the guild master edits, everyone else reads
+        local gm, inGuild = GS.AmGM(), GS.InGuild()
+        local edit = gm or not inGuild
+        show(x.rOffRank, edit); show(x.rOffNames, gm); show(x.rOffRankT, not edit); show(x.rOffNamesT, not edit)
+        show(x.rOffYou, inGuild)
+        -- officers see everything; raiders only their own settings
+        local locked = inGuild and not L.CanEdit()
+        x.locked = locked
+        show(x.rTimeout, not locked); show(x.rPass, not locked); show(x.rQuality, not locked)
+        answers.title:SetText(locked and "Your loot" or "Answers")
         show(x.rDkpDecay, isDKP); show(x.rEpDecay, isEP); show(x.rBaseGP, isEP); show(x.rMinEP, isEP)
         show(x.rAutoDecay, cur ~= nil); show(x.rResetDay, cur ~= nil); show(x.resetRow, cur ~= nil)
         show(x.rAutoBoss, cur ~= nil); show(x.rBossDKP, isDKP); show(x.rBossEP, isEP); show(x.rBench, cur ~= nil)
@@ -266,12 +293,21 @@ local function build(page)
                 or (sys == "sr" and "'sr [item]', '1 roll'" or "'1 need', '1 greed'")))
         end
         night.desc:SetText(cur and "Written by one officer in the raid, so nothing is paid twice." or "Start time, sign-ups and invites. Attendance is still saved.")
-        for _, card in ipairs({ council, points, night, io, ml }) do card:Relayout() end
-        dkp:SetShown(sys == "dkp"); epgp:SetShown(sys == "epgp" or (sys == "hybrid" and R.hybridPoints == "epgp")); hyb:SetShown(sys == "hybrid")
-        if sys == "dkp" then place(dkp, 1) end
-        if sys == "hybrid" then place(hyb, 1) end
-        if epgp:IsShown() then place(epgp, 2) end
-        place(council, 1); place(answers, 2); place(ml, 2); place(look, 1); place(points, y1 <= y2 and 1 or 2); place(night, y1 <= y2 and 1 or 2); place(io, y1 <= y2 and 1 or 2)
+        for _, card in ipairs({ council, points, night, io, ml, answers, x.off }) do card:Relayout() end
+        dkp:SetShown(not locked and sys == "dkp"); epgp:SetShown(not locked and (sys == "epgp" or (sys == "hybrid" and R.hybridPoints == "epgp"))); hyb:SetShown(not locked and sys == "hybrid")
+        for _, card in ipairs({ council, ml, night, io }) do card:SetShown(not locked) end
+        points:SetShown(not locked and cur ~= nil)
+        place(x.off, 1)
+        if locked then
+            place(answers, 2); place(look, y1 <= y2 and 1 or 2)
+        else
+            if sys == "dkp" then place(dkp, 1) end
+            if sys == "hybrid" then place(hyb, 1) end
+            if epgp:IsShown() then place(epgp, 2) end
+            place(council, 1); place(answers, 2); place(ml, 2); place(look, 1)
+            if points:IsShown() then place(points, y1 <= y2 and 1 or 2) end
+            place(night, y1 <= y2 and 1 or 2); place(io, y1 <= y2 and 1 or 2)
+        end
         local y = math.max(y1, y2)
         about:ClearAllPoints(); about:SetPoint("TOPLEFT", 24, -y); about:SetPoint("RIGHT", body, "RIGHT", -24, 0)
         body:SetHeight(y + 150 + 24)
@@ -328,7 +364,16 @@ local function build(page)
         hp:Select(R.hybridPoints); hc:SetValue(R.hybridCharge)
         autoBoss:SetValue(RS.autoBoss); bossDKP:SetValue(RS.bossDKP); bossEP:SetValue(RS.bossEP); benchPct:SetValue(RS.benchPct)
         autoOn:SetValue(RS.autoOnTime); startAt:SetValue(RS.startTime); onDKP:SetValue(RS.onTimeDKP); onEP:SetValue(RS.onTimeEP); word:SetValue(RS.benchWord)
-        officer:SetValue(P.officerRank); dkpDecay:SetValue(P.dkpDecay); epDecay:SetValue(P.epgpDecay)
+        local GSr = CC.GuildSystem
+        local orank = GSr.OfficerRank() or P.officerRank or 1
+        x.offRank:SetValue(orank)
+        x.offNames:SetValue(table.concat(GSr.Admins(), ", "))
+        x.offRankT:SetText(CC.RankName(orank) .. " and up")
+        local adm = GSr.Admins()
+        x.offNamesT:SetText(#adm > 0 and table.concat(adm, ", ") or (W.Hex("mute") .. "Nobody|r"))
+        local me = CC.Ledger.IsOfficer(CC.Me())
+        x.offYou:SetText(GSr.AmGM() and (W.Hex("sunset") .. "Guild master|r") or (me and (W.Hex("mint") .. "Officer|r") or (W.Hex("dim") .. "Raider · loot settings are read-only|r")))
+        dkpDecay:SetValue(P.dkpDecay); epDecay:SetValue(P.epgpDecay)
         baseGP:SetValue(P.baseGP); minEP:SetValue(P.minEP)
         layout()
     end

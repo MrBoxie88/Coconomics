@@ -32,7 +32,9 @@ SlashCmdList.COCONOMICS = function(msg)
         local L = CC.Ledger
         local _, rankName, rankIndex = GetGuildInfo and GetGuildInfo("player")
         CC.Print(("Guild rank: %s (index %s) · officer ranks: 0-%d · guild master: %s"):format(tostring(rankName), tostring(rankIndex),
-            L.Settings().officerRank or 1, tostring(IsGuildLeader and IsGuildLeader() or false)))
+            CC.GuildSystem.OfficerRank() or L.Settings().officerRank or 1, tostring(CC.GuildSystem.AmGM())))
+        local adm = CC.GuildSystem.Admins()
+        if #adm > 0 then CC.Print("Also officers: " .. table.concat(adm, ", ")) end
         CC.Print(("Officer: %s · can edit: %s · loot system locked: %s · system: %s%s"):format(tostring(L.IsOfficer()), tostring(L.CanEdit()),
             tostring(CC.GuildSystem.Locked()), tostring(CC.DB().system), CC.GuildSystem.Testing() and " (testing)" or ""))
     elseif cmd == "testsystem" or cmd == "testsys" then
@@ -75,6 +77,23 @@ SlashCmdList.COCONOMICS = function(msg)
         local l = CC.Trade.List()
         if #l == 0 then CC.Print("Nothing to trade.") end
         for _, e in ipairs(l) do CC.Print(("%s for %s%s"):format(e.link, e.who, e.left and (" · " .. math.max(0, math.floor(e.left / 60)) .. " min left") or "")) end
+    elseif cmd == "officer" or cmd == "officers" then
+        local GS = CC.GuildSystem
+        local op, who = rest:match("^(%a+)%s+(%S+)")
+        op = op and op:lower()
+        if op == "add" or op == "remove" then
+            local list, out, found = GS.Admins(), {}, false
+            for _, n in ipairs(list) do if n:lower() == who:lower() then found = true else out[#out + 1] = n end end
+            if op == "add" then out[#out + 1] = who end
+            if op == "remove" and not found then CC.Print(who .. " isn't on the list."); return end
+            if GS.SetOfficers(GS.OfficerRank() or CC.Ledger.Settings().officerRank or 1, out) then
+                CC.Print(op == "add" and (who .. " is now an officer in Coconomics.") or (who .. " is no longer an officer in Coconomics."))
+            end
+        else
+            local adm = GS.Admins()
+            CC.Print(("Officers: %s and up%s. Guild master: /coco officer add Name, /coco officer remove Name."):format(
+                CC.RankName(GS.OfficerRank() or CC.Ledger.Settings().officerRank or 1), #adm > 0 and (", plus " .. table.concat(adm, ", ")) or ""))
+        end
     elseif cmd == "setup" or cmd == "wizard" then
         CC.OpenWizard()
     elseif cmd == "assign" or cmd == "assignments" then
@@ -109,6 +128,6 @@ SlashCmdList.COCONOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
+        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
     end
 end

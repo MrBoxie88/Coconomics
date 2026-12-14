@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Only officers can change settings. Raiders see their own options (auto-pass, window) and who the officers are
+- The guild master sets the officer rank for the whole guild and can add officers by name (Settings › Officers, or `/coco officer add Name`); other clients ignore officer changes that don't come from the guild master
 - Shift-click any item in Coconomics to link it in chat (opens the chat box if it's closed); Ctrl-click tries it on
 - Re-award and refund: right-click an award in History (or "Change winner" in the session) to give it to someone else or undo it; points follow through the ledger
 - Tier tokens and set progress: tokens show which classes they're for, and every set piece shows how many of the set you already wear

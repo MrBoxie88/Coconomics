@@ -142,6 +142,10 @@ local function build()
             b.t:SetTextColor(W.Color(on and "lagoonText" or "text"))
         end
         p2.rank:SetValue(pick.rank)
+        local gmEdit = CC.GuildSystem.AmGM() or not CC.GuildSystem.InGuild()
+        p2.rank:SetShown(gmEdit)
+        p2.d:SetText(gmEdit and "This guild rank and every rank above it change settings, start sessions and award. Add anyone else by name later in Settings › Officers."
+            or ("Your guild master decides this: %s and up%s. They can change it in Settings › Officers."):format(CC.RankName(pick.rank), #CC.GuildSystem.Admins() > 0 and (", plus " .. table.concat(CC.GuildSystem.Admins(), ", ")) or ""))
         local myRank = CC.GuildRank(CC.Me())
         p2.mine:SetText(myRank and ("You are %s (rank %d)."):format(CC.RankName(myRank), myRank) or "")
         local pts = usesPoints()
@@ -177,7 +181,7 @@ local function load()
     local d = CC.DB()
     pick = {
         sys = CC.GuildSystem.Data().sys or (d.system ~= "council" and d.system) or nil,
-        rank = P.officerRank or 1,
+        rank = CC.GuildSystem.OfficerRank() or P.officerRank or 1,
         hybrid = R.hybridPoints or "dkp",
         decay = P.autoDecay and (P.dkpDecay or 10) or 0, day = P.resetDay or 3,
         start = RS.startTime or "19:30", targets = RS.roleTargets or "2/8/30",
@@ -191,7 +195,9 @@ end
 function CC.Wizard.Apply()
     local P, RS, R = L.Settings(), CC.RaidNight.Settings(), CC.Points.Rules()
     local d = CC.DB()
-    P.officerRank = pick.rank; L.Changed()
+    if CC.GuildSystem.AmGM() then CC.GuildSystem.SetOfficers(pick.rank, CC.GuildSystem.Admins())
+    elseif not CC.GuildSystem.InGuild() then P.officerRank = pick.rank end
+    L.Changed()
     if usesPoints() then
         if pick.sys == "hybrid" then R.hybridPoints = pick.hybrid or "dkp" end
         if cur() == "epgp" then RS.bossEP, RS.onTimeEP = pick.boss, pick.ontime; if pick.decay > 0 then P.epgpDecay = pick.decay end
