@@ -57,6 +57,8 @@ SlashCmdList.COCONOMICS = function(msg)
         CC.OpenCheck("versions")
     elseif cmd == "update" or cmd == "download" then
         CC.Version.ShowUpdate()
+    elseif cmd == "report" and rest:lower() == "discord" then
+        CC.Report.Queue(12)
     elseif cmd == "report" then
         CC.Report.Show(tonumber(rest) or 12)
     elseif cmd == "signups" or cmd == "signup" then

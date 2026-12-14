@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Coconomics Sync: keeps Raid-Helper (Discord) and Coconomics (in game) in step, both ways.
+// Coconomics bot: a Discord bot on the officer's PC that keeps Raid-Helper (Discord) and
+// Coconomics (in game) in step, both ways, and posts the night report.
 //
 // WoW addons can't go online, so this small program runs on your PC next to the game.
 //  - Discord to game: it asks Raid-Helper for your server's upcoming events and sign-ups and
@@ -9,10 +10,15 @@
 //    SavedVariables when you /reload or log out. This reads them and posts, edits or deletes
 //    the Raid-Helper event to match.
 //
-// Needs Node.js 18 or newer. No packages to install.
-//   node coconomics-sync.js            keep syncing (Ctrl+C to stop)
-//   node coconomics-sync.js --once     sync once and exit
-//   node coconomics-sync.js --test     check the settings and the Raid-Helper key, write nothing
+//  - The bot watches your raid channels: when Raid-Helper posts, edits or deletes an event, it
+//    syncs straight away. Without a bot token it still works, checking every couple of minutes.
+//  - Night reports: Coconomics saves the report when an officer leaves the raid (or with
+//    /coco report discord); the bot posts it to your reports channel, and updates it if it changes.
+//
+// Needs Node.js 18 or newer, and `npm install` once in this folder.
+//   node coconomics-bot.js            run (Ctrl+C to stop)
+//   node coconomics-bot.js --once     sync once and exit
+//   node coconomics-bot.js --test     check the settings, the Raid-Helper key and the bot token
 
 'use strict';
 const fs = require('fs');
@@ -63,6 +69,9 @@ function loadConfig() {
     daysAhead: Number(c.daysAhead) || 14,
     every: Math.max(60, Number(c.everySeconds) || 120),
     names: c.names || {},
+    botToken: process.env.DISCORD_BOT_TOKEN || (c.discord && c.discord.botToken && !String(c.discord.botToken).startsWith('PASTE') ? String(c.discord.botToken) : null),
+    reportChannel: c.discord && /^\d{5,}$/.test(String(c.discord.reportChannelId || '')) ? String(c.discord.reportChannelId) : null,
+    raidHelperBotId: String((c.discord && c.discord.raidHelperBotId) || '579155972115660803'),
     out: path.join(coco, 'Sync', 'RaidHelper.lua'),
   };
 }
@@ -169,8 +178,8 @@ function toLua(cfg, events, state) {
 function loadState() {
   try {
     const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-    return { created: s.created || {}, seen: s.seen || {}, gone: s.gone || [], failed: s.failed || {} };
-  } catch { return { created: {}, seen: {}, gone: [], failed: {} }; }
+    return { created: s.created || {}, seen: s.seen || {}, gone: s.gone || [], failed: s.failed || {}, reports: s.reports || {} };
+  } catch { return { created: {}, seen: {}, gone: [], failed: {}, reports: {} }; }
 }
 function saveState(state) { fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2)); }
 
@@ -191,15 +200,28 @@ function savedVariablesFile(cfg) {
 }
 
 // Coconomics saves its to-do list for Discord as one string: CoconomicsDB.rhOutbox
-function readOutbox(file) {
+function readSavedString(file, key) {
   const text = fs.readFileSync(file, 'utf8');
-  const m = text.match(/\["rhOutbox"\]\s*=\s*"((?:[^"\\]|\\[\s\S])*)"/);
-  if (!m) return [];
-  const raw = m[1].replace(/\\(\d{1,3}|[\s\S])/g, (_, c) => {
+  const m = text.match(new RegExp('\\["' + key + '"\\]\\s*=\\s*"((?:[^"\\\\]|\\\\[\\s\\S])*)"'));
+  if (!m) return null;
+  return m[1].replace(/\\(\d{1,3}|[\s\S])/g, (_, c) => {
     if (/^\d+$/.test(c)) return String.fromCharCode(Number(c));
     return { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', '\n': '\n' }[c] ?? c;
   });
-  return raw.split('\n').filter(Boolean).map((l) => l.split('\t'));
+}
+function readOutbox(file) {
+  const raw = readSavedString(file, 'rhOutbox');
+  return raw ? raw.split('\n').filter(Boolean).map((l) => l.split('\t')) : [];
+}
+// night reports Coconomics saved: [{ id, t, text }]
+function readReports(file) {
+  const raw = readSavedString(file, 'reportOutbox');
+  if (!raw) return [];
+  const out = [];
+  const re = /@@COCO_REPORT (\S+) (\d+)@@\n([\s\S]*?)(?=\n@@COCO_REPORT |$)/g;
+  let m;
+  while ((m = re.exec(raw))) out.push({ id: m[1], t: Number(m[2]), text: m[3] });
+  return out;
 }
 
 async function pushChanges(cfg, state, events) {
@@ -299,21 +321,151 @@ async function syncOnce(cfg, { dryRun = false } = {}) {
   log(`Synced ${kept} event(s), ${people} sign-up(s). /reload in game to see them.`);
 }
 
+// ---------------------------------------------------------------- night reports
+// Discord shows headings and bold but not Markdown tables: tables become fixed-width blocks
+function forDiscord(md) {
+  const lines = md.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith('|')) { out.push(lines[i]); continue; }
+    const rows = [];
+    while (i < lines.length && lines[i].startsWith('|')) {
+      if (!/^\|[\s:|-]+\|$/.test(lines[i])) rows.push(lines[i].replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+      i++;
+    }
+    i--;
+    const w = [];
+    for (const r of rows) r.forEach((c, k) => { w[k] = Math.min(28, Math.max(w[k] || 0, c.length)); });
+    out.push('```');
+    for (const r of rows) out.push(r.map((c, k) => (c.length > w[k] ? c.slice(0, w[k] - 1) + '…' : c.padEnd(w[k]))).join('  ').trimEnd());
+    out.push('```');
+  }
+  return out.join('\n').replace(/^# /m, '## ');
+}
+// Discord messages hold 2000 characters: split at lines, never inside a code block
+function chunks(text) {
+  const parts = [];
+  let cur = '';
+  let open = false;
+  for (const line of text.split('\n')) {
+    const add = (cur ? '\n' : '') + line;
+    if ((cur + add).length > 1900) {
+      parts.push(open ? cur + '\n```' : cur);
+      cur = open ? '```\n' + line : line;
+    } else cur += add;
+    if (line.startsWith('```')) open = !open;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+async function postReports(cfg, state, client) {
+  if (!client || !cfg.reportChannel) return;
+  const sv = savedVariablesFile(cfg);
+  if (!sv) return;
+  let channel;
+  for (const r of readReports(sv.file)) {
+    const had = state.reports[r.id];
+    if (had && had.t >= r.t) continue;
+    if (r.t < Date.now() / 1000 - 3 * 86400) continue;
+    try {
+      channel = channel || await client.channels.fetch(cfg.reportChannel);
+      const parts = chunks(forDiscord(r.text));
+      const ids = [];
+      // a newer report for the same night replaces the old messages (or is posted again if
+      // someone deleted them)
+      let edited = false;
+      if (had && had.messages && had.messages.length === parts.length) {
+        try {
+          for (let k = 0; k < parts.length; k++) {
+            const m = await channel.messages.fetch(had.messages[k]);
+            await m.edit({ content: parts[k], allowedMentions: { parse: [] } });
+            ids.push(m.id);
+          }
+          edited = true;
+          log('Updated the night report on Discord.');
+        } catch { ids.length = 0; }
+      }
+      if (!edited) {
+        for (const mid of (had && had.messages) || []) { try { await (await channel.messages.fetch(mid)).delete(); } catch { /* already gone */ } }
+        for (const part of parts) ids.push((await channel.send({ content: part, allowedMentions: { parse: [] } })).id);
+        log('Posted the night report to Discord.');
+      }
+      state.reports[r.id] = { t: r.t, messages: ids };
+      saveState(state);
+    } catch (e) {
+      log('Couldn\'t post the night report: ' + (e.code === 50001 || e.code === 50013 ? 'the bot can\'t write in the reports channel (check its permissions there)' : e.message));
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the Discord bot
+async function startBot(cfg, tick) {
+  let discord;
+  try { discord = require('discord.js'); }
+  catch { fail('The bot needs discord.js: open a terminal in this folder and run  npm install'); }
+  const { Client, GatewayIntentBits, Partials, Events } = discord;
+  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages], partials: [Partials.Message, Partials.Channel] });
+  const watched = new Set([...Object.values(cfg.posts), ...cfg.channels]);
+  let timer = null;
+  // Raid-Helper posted, edited or deleted an event: sync a few seconds later (it edits in bursts)
+  const poke = (msg, why) => {
+    const inChannel = watched.size ? watched.has(String(msg.channelId)) : true;
+    const byRH = msg.author ? String(msg.author.id) === cfg.raidHelperBotId : inChannel && watched.size > 0;
+    if (!inChannel || !byRH || msg.guildId !== cfg.serverId) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { log(`Raid-Helper ${why} an event: syncing.`); tick(); }, 4000);
+  };
+  client.on(Events.MessageCreate, (m) => poke(m, 'posted'));
+  client.on(Events.MessageUpdate, (_, m) => poke(m, 'changed'));
+  client.on(Events.MessageDelete, (m) => poke(m, 'deleted'));
+  client.once(Events.ClientReady, (c) => {
+    const g = c.guilds.cache.get(cfg.serverId);
+    log(`Discord bot online as ${c.user.tag}${g ? ` in ${g.name}` : ''}.`);
+    if (!g) log('The bot isn\'t in your Discord server yet: invite it (see README.md, step 3).');
+  });
+  try { await client.login(cfg.botToken); }
+  catch (e) { fail('Discord refused the bot token: ' + e.message + '. Copy it again from the Developer Portal (Bot › Reset Token).'); }
+  return client;
+}
+
 (async () => {
   const cfg = loadConfig();
   const args = process.argv.slice(2);
-  if (args.includes('--test')) { await syncOnce(cfg, { dryRun: true }).catch((e) => fail(e.message)); return; }
+  if (args.includes('--test')) {
+    await syncOnce(cfg, { dryRun: true }).catch((e) => fail(e.message));
+    if (cfg.botToken) {
+      const client = await startBot(cfg, () => {});
+      await new Promise((r) => setTimeout(r, 4000));
+      if (cfg.reportChannel) {
+        try { const ch = await client.channels.fetch(cfg.reportChannel); log(`Night reports go to #${ch.name}.`); }
+        catch { log('The bot can\'t see the reports channel: check discord.reportChannelId and the bot\'s access to it.'); }
+      } else log('No discord.reportChannelId: night reports won\'t be posted.');
+      client.destroy();
+    } else log('No Discord bot token: it will check Raid-Helper every couple of minutes instead of watching, and won\'t post reports.');
+    return;
+  }
   if (args.includes('--once')) { await syncOnce(cfg).catch((e) => fail(e.message)); return; }
-  log(`Coconomics Sync: Raid-Helper server ${cfg.serverId}, every ${cfg.every} s, both ways. Ctrl+C to stop.`);
+
+  let client = null;
   let busy = false;
+  let again = false;
   const tick = async () => {
-    if (busy) return;
+    if (busy) { again = true; return; }
     busy = true;
-    try { await syncOnce(cfg); } catch (e) { log('Sync failed: ' + e.message); }
+    try {
+      await syncOnce(cfg);
+      if (client) await postReports(cfg, loadState(), client);
+    } catch (e) { log('Sync failed: ' + e.message); }
     busy = false;
+    if (again) { again = false; tick(); }
   };
+  if (cfg.botToken) client = await startBot(cfg, tick);
+  log(`Coconomics bot: Raid-Helper server ${cfg.serverId}, both ways${client ? ', watching Discord' : `, every ${cfg.every} s`}. Ctrl+C to stop.`);
   await tick();
-  setInterval(tick, cfg.every * 1000);
+  // with the bot watching Discord, a slow safety check is enough
+  setInterval(tick, (client ? Math.max(cfg.every, 600) : cfg.every) * 1000);
   // a /reload or logout saves Coconomics' data: sync right away instead of waiting
   let seenMtime = savedVariablesFile(cfg)?.mtime || 0;
   setInterval(() => {

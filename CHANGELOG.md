@@ -1,5 +1,10 @@
 # Coconomics
 
+## 0.8.4
+
+- The Coconomics bot replaces Coconomics Sync: a Discord bot that runs on an officer's PC (GitHub repo, `companion` folder). It watches your raid channels and syncs as soon as Raid-Helper posts, edits or deletes an event, keeps syncing raid nights both ways, and posts the night report
+- Night reports for Discord: saved when an officer leaves the raid group or logs out after a raid (or with `/coco report discord`), then posted by the bot; a later report the same night edits the post
+
 ## 0.8.3
 
 - WoW Forever surnames: players are told apart by first name and surname, so two players with the same first name stay separate

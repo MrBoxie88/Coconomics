@@ -123,5 +123,41 @@ end
 
 function R.Show(hours)
     local text = R.Markdown(hours)
-    CC.W.CopyBox("End-of-night report", text, "Markdown: Ctrl+A, Ctrl+C, then paste into Discord or a wiki.")
+    CC.W.CopyBox("End-of-night report", text, "Markdown: Ctrl+A, Ctrl+C, then paste into Discord or a wiki. The Coconomics bot posts it for you after the raid.")
 end
+
+------------------------------------------------------------------------
+-- the Coconomics bot (on an officer's PC) posts reports to Discord. They wait here, in the
+-- addon's saved data, until WoW saves it on /reload or logout.
+------------------------------------------------------------------------
+local MARK = "@@COCO_REPORT %s@@"
+function R.Queue(hours, quiet)
+    if not CC.Ledger.CanEdit() then if not quiet then CC.Print("Only officers send the night report to Discord.") end return false end
+    local text, g = R.Markdown(hours)
+    if #g.bosses == 0 and #g.loot == 0 then if not quiet then CC.Print("Nothing to report yet: no boss kills or loot in the last 12 hours.") end return false end
+    local d = CC.DB()
+    d.reports = d.reports or {}
+    -- one report per raid night: a newer one replaces tonight's
+    local id = date("%Y%m%d", g.since + 6 * 3600) .. "-" .. CC.Me():gsub("[^%w]", "")
+    d.reports[id] = { t = time(), text = text }
+    for k, r in pairs(d.reports) do if (r.t or 0) < time() - 7 * 86400 then d.reports[k] = nil end end
+    local parts = {}
+    for k, r in pairs(d.reports) do parts[#parts + 1] = MARK:format(k .. " " .. (r.t or 0)) .. "\n" .. r.text end
+    table.sort(parts)
+    d.reportOutbox = table.concat(parts, "\n")
+    if not quiet then CC.Print("Night report saved for Discord: the Coconomics bot posts it after your next /reload or logout.") end
+    return true
+end
+
+-- leaving the raid group after a raid: queue the report by itself
+local wasRaid = false
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("GROUP_ROSTER_UPDATE")
+ev:RegisterEvent("PLAYER_LOGOUT")
+ev:SetScript("OnEvent", function(_, event)
+    local inRaid = IsInRaid and IsInRaid() or false
+    if (event == "PLAYER_LOGOUT" or (wasRaid and not inRaid)) and CC.DB().autoReport ~= false then
+        pcall(R.Queue, 12, true)
+    end
+    wasRaid = inRaid
+end)

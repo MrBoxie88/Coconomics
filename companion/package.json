@@ -1,0 +1,10 @@
+{
+  "name": "coconomics-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord bot that keeps Raid-Helper and the Coconomics WoW addon in sync, and posts night reports.",
+  "main": "coconomics-bot.js",
+  "scripts": { "start": "node coconomics-bot.js", "test-config": "node coconomics-bot.js --test" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "discord.js": "^14.16.0" }
+}

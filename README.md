@@ -32,7 +32,7 @@ Your guild's officers pick one in Settings, and everyone in the guild with Cocon
 
 ## Raid-Helper
 
-Using Raid-Helper for sign-ups in Discord? The **Coconomics Sync** app in [`companion`](companion) runs on an officer's PC and brings your Raid-Helper events and sign-ups into Coconomics. See its README for setup.
+Using Raid-Helper for sign-ups in Discord? The **Coconomics bot** in [`companion`](companion) is a Discord bot that runs on an officer's PC: it keeps Raid-Helper events and Coconomics raid nights in sync both ways, and posts the night report. See its README for setup.
 
 ## Whisper commands (no addon needed)
 

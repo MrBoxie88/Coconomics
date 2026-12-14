@@ -12,6 +12,10 @@
     "templateId": "wowforever",
     "channels": []
   },
+  "discord": {
+    "botToken": "PASTE THE BOT TOKEN",
+    "reportChannelId": "PASTE THE CHANNEL ID FOR NIGHT REPORTS"
+  },
   "addonsFolder": "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns",
   "daysAhead": 14,
   "everySeconds": 120,

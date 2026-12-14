@@ -1,37 +1,42 @@
-# Coconomics Sync
+# Coconomics bot
 
-Keeps your guild's **Raid-Helper** events in Discord and Coconomics raid nights in step, both ways.
+A Discord bot for your guild that runs on an officer's PC next to WoW. It keeps **Raid-Helper** in Discord and **Coconomics** in game in step, both ways, and posts the **night report** after each raid.
 
-WoW addons can't go online, so this small program runs on your PC while you play.
+WoW addons can't go online, so the bot is the link: it reads and writes Coconomics' files on your PC, and talks to Raid-Helper and Discord. It only works while your PC and the bot are running.
 
-- **Discord to game:** every two minutes it asks Raid-Helper for your server's upcoming events and writes them into the Coconomics folder. When you log in or `/reload`, Coconomics turns each event into a raid night with everyone's sign-up, role and class, and shares it with the guild. An event moved, renamed or deleted in Discord changes here too.
-- **Game to Discord:** a raid night you post in Coconomics is posted to Raid-Helper, and moving, renaming or deleting it in game does the same in Discord. WoW saves Coconomics' data when you `/reload` or log out, and this picks it up within a few seconds.
+## What it does
 
-Only an **officer's** game client turns the events into raid nights, so an officer runs this.
+- **Watches your raid channels.** When Raid-Helper posts, edits or deletes an event there, the bot syncs a few seconds later. `/reload` in game and Coconomics has the raid night with everyone's sign-up, role and class, shared with the guild.
+- **Posts raid nights from the game.** A raid night you post in Coconomics goes to Raid-Helper in the channel for its size (10-man, 20-man, Onyxia). Moving, renaming or deleting it in game does the same in Discord. WoW saves Coconomics' data when you `/reload` or log out; the bot picks it up within a few seconds.
+- **Posts the night report.** When you leave the raid group (or log out) after a raid, Coconomics saves the report: bosses, loot and attendance. The bot posts it to your reports channel. If you add loot later the same night, it edits the post instead of posting again. `/coco report discord` saves it by hand.
 
-## Setup (once)
+Only an **officer's** game turns Raid-Helper events into raid nights and saves reports, so an officer runs the bot.
 
-1. Install **Node.js** 18 or newer from nodejs.org (the LTS version).
-2. Put this folder anywhere, for example `Documents\Coconomics Sync`.
-3. Copy `config.example.json` to `config.json` and fill it in:
-   - **serverId**: your Discord server's ID. In Discord: Settings › Advanced › turn on Developer Mode, then right-click your server's icon › Copy Server ID.
-   - **apiKey**: in a channel of your Discord server, type `/apikey` to the Raid-Helper bot and copy the key. It's the *server* key, not the one from `/usersettings`. Keep it private: anyone with it can post events as your server.
+## Setup (once, about 10 minutes)
+
+1. **Node.js**: install the LTS version from nodejs.org.
+2. **Make the bot** at https://discord.com/developers/applications:
+   - New Application, name it "Coconomics".
+   - **Bot** tab: Reset Token, copy the token. Keep it private: anyone with it can act as your bot.
+   - No privileged intents are needed (the bot never reads message text).
+3. **Invite it**: **OAuth2** tab › URL Generator › scopes `bot`; permissions **View Channels**, **Send Messages**, **Read Message History**. Open the URL and add it to your server. Make sure it can see your raid channels and the reports channel.
+4. **Fill in `config.json`**: copy `config.example.json` to `config.json`. Turn on Discord's Developer Mode (Settings › Advanced) so you can right-click things and Copy ID.
+   - **raidHelper.serverId**: right-click your server icon › Copy Server ID.
+   - **raidHelper.apiKey**: type `/apikey` to Raid-Helper in a channel of your server and copy the key (the *server* key). Keep it private.
+   - **raidHelper.postChannels**: the channel for each raid size: `"10"` Barrow Deeps, `"20"` Hyjal Summit, `"40"` Onyxia's Lair, `"other"` for any other size. The bot watches these channels, and events read from them get that raid size.
+   - **raidHelper.leaderId**: your Discord user ID (right-click your name › Copy User ID), shown as the leader of events posted from the game.
+   - **raidHelper.templateId**: `wowforever`.
+   - **discord.botToken**: the token from step 2.
+   - **discord.reportChannelId**: the channel for night reports.
    - **addonsFolder**: your `Interface\AddOns` folder (the default is WoW Forever's usual place).
-   - **postChannels**: the Discord channel for each raid size (right-click the channel › Copy Channel ID). A raid night posted in game goes to the channel for its size: `"10"` for Barrow Deeps, `"20"` for Hyjal Summit, `"40"` for Onyxia's Lair, and `"other"` for any size you don't list. Events read from Discord get the raid size of the channel they're in. Leave them as they are to only bring Discord events into the game.
-   - **leaderId**: your Discord user ID (right-click your name › Copy User ID). It's shown as the event's leader.
-   - **templateId**: the Raid-Helper template for new events. `wowforever` is WoW Forever's.
-   - **channels** (optional): Discord channel IDs to take events from. Empty means every event; if you list any, the raid channels above are always included.
-   - **names**: Raid-Helper shows Discord names. If someone's Discord name isn't their character's name, map it here, with the surname if they have one: `"Bigdave": "Thorgrim Ironhide"`.
-4. Check it: open a terminal in this folder and run `node coconomics-sync.js --test`.
+   - **names**: Raid-Helper shows Discord names. Map anyone whose Discord name isn't their character's, with the surname if they have one: `"Bigdave": "Thorgrim Ironhide"`.
+5. **Check it**: double-click **Start Coconomics bot.bat** once (it installs discord.js the first time), close it, then in a terminal in this folder run `node coconomics-bot.js --test`.
 
-## Every raid week
+## Raid nights
 
-Double-click **Start Coconomics Sync.bat** and leave the window open while you play.
+Double-click **Start Coconomics bot.bat** before the raid and leave the window open. It says what it does: "Raid-Helper changed an event: syncing", "Posted Hyjal Summit (20-man) to Discord", "Posted the night report to Discord".
 
-- Discord sign-ups: after it says "Synced", `/reload` in game.
-- A raid night posted in game: `/reload` once so WoW saves it; the window says "Posted ... to Discord". `/reload` again a bit later and the night is linked to its Discord event.
-
-`node coconomics-sync.js --once` syncs one time and exits.
+Without a bot token it still syncs Raid-Helper, checking every couple of minutes, but doesn't post reports.
 
 ## How sign-ups are matched
 
@@ -44,4 +49,4 @@ Double-click **Start Coconomics Sync.bat** and leave the window open while you p
 
 Someone who answers in game *after* signing up in Discord keeps their in-game answer. Answers given in game stay in game: they aren't copied to the Discord event.
 
-Only raid nights **you** posted in game are sent to Discord, so two officers running this don't post the same night twice.
+Only raid nights **you** posted in game are sent to Discord, so two officers running the bot don't post the same night twice.
