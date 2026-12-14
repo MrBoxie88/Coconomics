@@ -3,7 +3,7 @@
 ## Title: |cff3fc7b3Coco|r|cfff4a259nomics|r
 ## Notes: Loot economy for raids: loot council, DKP, EP/GP and soft reserves, raid night points, sign-ups, loot plans and group setups.
 ## Author: Rafa
-## Version: 0.7.0
+## Version: 0.8.0
 ## SavedVariables: CoconomicsDB
 ## OptionalDeps: FojjiCore, FojjiCore_RaidTools, FojjiCore_BiS, FojjiCore_Codex, FojjiCore_DungeonJournal
 ## X-Curse-Project-ID: 1873174

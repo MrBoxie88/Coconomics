@@ -1,6 +1,6 @@
 # Coconomics
 
-## Unreleased
+## 0.8.0
 
 - Only officers can change settings. Raiders see their own options (auto-pass, window) and who the officers are
 - The guild master sets the officer rank for the whole guild and can add officers by name (Settings › Officers, or `/coco officer add Name`); other clients ignore officer changes that don't come from the guild master
