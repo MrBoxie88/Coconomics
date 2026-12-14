@@ -2,6 +2,9 @@
   "raidHelper": {
     "serverId": "PASTE YOUR DISCORD SERVER ID",
     "apiKey": "PASTE THE KEY FROM /apikey",
+    "postChannelId": "PASTE THE CHANNEL ID WHERE NEW RAID NIGHTS GO",
+    "leaderId": "PASTE YOUR DISCORD USER ID",
+    "templateId": "wowforever",
     "channels": []
   },
   "addonsFolder": "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns",

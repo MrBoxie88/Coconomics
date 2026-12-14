@@ -37,6 +37,21 @@ function RH.Import(quiet)
     end
     local SU = CC.SignUps
     local nights, people = 0, 0
+    -- nights posted in game that Coconomics Sync has put on Discord: link them first, so the
+    -- events below find them and don't make a second night
+    if type(data.created) == "table" then
+        for eid, rhid in pairs(data.created) do
+            local e = type(eid) == "string" and SU.Get(eid)
+            if e and not e.rh and type(rhid) == "string" then e.rh = rhid:sub(1, 40); SU.Edit(e.id, e.title, e.t, nil, e.sz) end
+        end
+    end
+    -- events deleted in Discord
+    if type(data.gone) == "table" then
+        for _, rhid in ipairs(data.gone) do
+            local e = nightFor(rhid)
+            if e and e.t > time() then SU.Delete(e.id); CC.Print(("Raid-Helper: %s was deleted in Discord, so it's gone here too."):format(e.title)) end
+        end
+    end
     for _, ev in ipairs(data.events) do
         local id, t = type(ev.id) == "string" and ev.id:sub(1, 40), tonumber(ev.t)
         if id and t and t > time() - 12 * 3600 then
@@ -83,7 +98,32 @@ function RH.Status()
     return ("%d Raid-Helper event%s, synced %s"):format(n, n == 1 and "" or "s", CC.Ago and (date("%a %H:%M", data.at)) or "")
 end
 
+-- what Coconomics Sync should do in Discord, saved with the addon's data on /reload and logout:
+-- new nights I posted, and changes and deletes of nights that are on Discord
+local function clean(s) return (tostring(s or ""):gsub("[%c]", " ")) end
+function RH.Outbox()
+    local out = {}
+    if not (L.CanEdit() and RH.Data()) then return "" end
+    local me = CC.Me()
+    for id, e in pairs(CC.SignUps.Data()) do
+        if e.del then
+            if e.rh then out[#out + 1] = "D\t" .. clean(e.rh) end
+        elseif e.t > time() - 3600 then
+            if e.rh then
+                out[#out + 1] = ("E\t%s\t%d\t%s"):format(clean(e.rh), e.t, clean(e.title))
+            elseif e.o and CC.SameName(e.o, me) then
+                local tg = CC.SignUps.Targets(e)
+                out[#out + 1] = ("N\t%s\t%d\t%d\t%s\t%d/%d/%d"):format(clean(id), e.t, CC.SignUps.Size(e), clean(e.title), tg.tank or 0, tg.healer or 0, tg.dps or 0)
+            end
+        end
+    end
+    table.sort(out)
+    return table.concat(out, "\n")
+end
+local function saveOutbox() CC.DB().rhOutbox = RH.Outbox() end
+CC:On("SIGNUPS", saveOutbox)
+
 -- after login and every /reload, once the roster and sign-ups have caught up
 CC:On("LOGIN", function()
-    C_Timer.After(25, function() if RH.Data() then RH.Import(true) end end)
+    C_Timer.After(25, function() if RH.Data() then RH.Import(true) end; saveOutbox() end)
 end)

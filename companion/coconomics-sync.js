@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Coconomics Sync: brings Raid-Helper events and sign-ups from your Discord into Coconomics.
+// Coconomics Sync: keeps Raid-Helper (Discord) and Coconomics (in game) in step, both ways.
 //
-// WoW addons can't go online, so this small program runs on your PC next to the game. Every
-// couple of minutes it asks Raid-Helper for your server's upcoming events, then writes them to
-//   <AddOns>/Coconomics/Sync/RaidHelper.lua
-// Coconomics reads that file whenever you log in or /reload, and an officer's client turns each
-// event into a raid night with everyone's sign-up.
+// WoW addons can't go online, so this small program runs on your PC next to the game.
+//  - Discord to game: it asks Raid-Helper for your server's upcoming events and sign-ups and
+//    writes them to <AddOns>/Coconomics/Sync/RaidHelper.lua. Coconomics reads that file when you
+//    log in or /reload, and an officer's client turns each event into a raid night.
+//  - Game to Discord: raid nights you post, edit or delete in Coconomics are saved in WoW's
+//    SavedVariables when you /reload or log out. This reads them and posts, edits or deletes
+//    the Raid-Helper event to match.
 //
 // Needs Node.js 18 or newer. No packages to install.
 //   node coconomics-sync.js            keep syncing (Ctrl+C to stop)
@@ -19,6 +21,7 @@ const path = require('path');
 const API = 'https://raid-helper.xyz/api/v4';
 const HERE = __dirname;
 const CONFIG_FILE = path.join(HERE, 'config.json');
+const STATE_FILE = path.join(HERE, 'state.json');
 
 function log(...a) { console.log(new Date().toLocaleTimeString(), ...a); }
 function fail(msg) { console.error('\n  ' + msg + '\n'); process.exit(1); }
@@ -39,8 +42,15 @@ function loadConfig() {
   if (!addons) fail('config.json: addonsFolder is empty.');
   const coco = path.join(addons, 'Coconomics');
   if (!fs.existsSync(path.join(coco, 'Coconomics.toc'))) fail(`config.json: no Coconomics in ${addons}. Point addonsFolder at your Interface\\AddOns folder.`);
+  // WTF sits next to Interface: <_forever_>\Interface\AddOns -> <_forever_>\WTF
+  const wtf = c.wtfFolder || path.join(addons, '..', '..', 'WTF');
+  const post = rh.postChannelId && !String(rh.postChannelId).startsWith('PASTE') ? String(rh.postChannelId) : null;
   return {
     serverId: String(rh.serverId),
+    postChannel: post,
+    leaderId: rh.leaderId && !String(rh.leaderId).startsWith('PASTE') ? String(rh.leaderId) : null,
+    templateId: String(rh.templateId || 'wowforever'),
+    wtf,
     apiKey: key,
     channels: Array.isArray(rh.channels) ? rh.channels.map(String) : [],
     daysAhead: Number(c.daysAhead) || 14,
@@ -51,15 +61,19 @@ function loadConfig() {
 }
 
 // ---------------------------------------------------------------- Raid-Helper
-async function get(url, headers = {}) {
+async function get(url, headers = {}, method = 'GET', body = undefined) {
   let res;
-  try { res = await fetch(url, { headers, signal: AbortSignal.timeout(20000) }); }
+  try { res = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(20000) }); }
   catch (e) { throw new Error('Raid-Helper could not be reached (' + (e.name === 'TimeoutError' ? 'timed out' : e.message) + ')'); }
   const text = await res.text();
   if (res.status === 401 || res.status === 403) throw new Error('Raid-Helper refused the API key. Run /apikey in your Discord server (not in a DM) and copy the key again.');
   if (res.status === 404) throw new Error('Raid-Helper doesn\'t know that server. Check raidHelper.serverId, and that /apikey came from the same server.');
   if (!res.ok) throw new Error(`Raid-Helper returned HTTP ${res.status}: ${text.slice(0, 200)}`);
+  if (!text) return {};
   try { return JSON.parse(text); } catch { throw new Error('Raid-Helper sent something that isn\'t JSON'); }
+}
+function send(cfg, method, url, body) {
+  return get(url, { Authorization: cfg.apiKey, 'Content-Type': 'application/json' }, method, body ? JSON.stringify(body) : undefined);
 }
 
 async function listEvents(cfg) {
@@ -110,7 +124,7 @@ function lua(v) {
   return '"' + String(v).replace(/[\\"]/g, '\\$&').replace(/[\r\n\t\0]/g, ' ').replace(/[\x00-\x1f]/g, '').slice(0, 120) + '"';
 }
 
-function toLua(cfg, events) {
+function toLua(cfg, events, state) {
   const now = Math.floor(Date.now() / 1000);
   const lines = [
     '-- Written by Coconomics Sync from Raid-Helper. Don\'t edit: it\'s replaced every sync.',
@@ -136,18 +150,138 @@ function toLua(cfg, events) {
     }
     lines.push('  } },');
   }
+  lines.push('}, created = {');
+  for (const [eid, rhid] of Object.entries(state.created)) lines.push(`  [${lua(eid)}] = ${lua(rhid)},`);
+  lines.push('}, gone = {');
+  for (const rhid of state.gone) lines.push(`  ${lua(rhid)},`);
   lines.push('} }', '');
   return { text: lines.join('\n'), people };
+}
+
+// ---------------------------------------------------------------- game to Discord
+function loadState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    return { created: s.created || {}, seen: s.seen || {}, gone: s.gone || [], failed: s.failed || {} };
+  } catch { return { created: {}, seen: {}, gone: [], failed: {} }; }
+}
+function saveState(state) { fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2)); }
+
+// the newest Coconomics.lua under WTF\Account\<account>\SavedVariables
+function savedVariablesFile(cfg) {
+  const acc = path.join(cfg.wtf, 'Account');
+  let best = null;
+  let dirs = [];
+  try { dirs = fs.readdirSync(acc); } catch { return null; }
+  for (const d of dirs) {
+    const f = path.join(acc, d, 'SavedVariables', 'Coconomics.lua');
+    try {
+      const st = fs.statSync(f);
+      if (!best || st.mtimeMs > best.mtime) best = { file: f, mtime: st.mtimeMs };
+    } catch { /* not this account */ }
+  }
+  return best;
+}
+
+// Coconomics saves its to-do list for Discord as one string: CoconomicsDB.rhOutbox
+function readOutbox(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const m = text.match(/\["rhOutbox"\]\s*=\s*"((?:[^"\\]|\\[\s\S])*)"/);
+  if (!m) return [];
+  const raw = m[1].replace(/\\(\d{1,3}|[\s\S])/g, (_, c) => {
+    if (/^\d+$/.test(c)) return String.fromCharCode(Number(c));
+    return { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', '\n': '\n' }[c] ?? c;
+  });
+  return raw.split('\n').filter(Boolean).map((l) => l.split('\t'));
+}
+
+async function pushChanges(cfg, state, events) {
+  const sv = savedVariablesFile(cfg);
+  if (!sv) return 0;
+  const byId = new Map(events.map((e) => [String(e.id), e]));
+  let done = 0;
+  for (const row of readOutbox(sv.file)) {
+    const [kind] = row;
+    try {
+      if (kind === 'N') {
+        // a raid night posted in game: put it on Discord once
+        const [, eid, t, size, title, roles] = row;
+        if (state.created[eid] || state.failed[eid] >= 3) continue;
+        if (!cfg.postChannel) { if (!state.failed.__noChannel) { log('A raid night was posted in game, but raidHelper.postChannelId is empty in config.json, so it can\'t go to Discord.'); state.failed.__noChannel = 1; } continue; }
+        if (Number(t) < Date.now() / 1000) continue;
+        const body = {
+          templateId: cfg.templateId,
+          date: String(t),
+          time: String(t),
+          title: title || 'Raid',
+          description: `Posted from Coconomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
+        };
+        if (cfg.leaderId) body.leaderId = cfg.leaderId;
+        const res = await send(cfg, 'POST', `${API}/servers/${cfg.serverId}/channels/${cfg.postChannel}/event`, body);
+        const id = res?.event?.id ?? res?.id;
+        if (!id) throw new Error('Raid-Helper didn\'t return the new event');
+        state.created[eid] = String(id);
+        log(`Posted "${title}" to Discord.`);
+        done++;
+      } else if (kind === 'E') {
+        // a night that's on Discord was moved or renamed in game
+        const [, rhid, t, title] = row;
+        const ev = byId.get(rhid);
+        if (!ev || state.failed['E' + rhid] >= 3) continue;
+        if (Number(ev.startTime) === Number(t) && (ev.title || '') === title) continue;
+        await send(cfg, 'PATCH', `${API}/events/${encodeURIComponent(rhid)}`, { title, date: String(t), time: String(t) });
+        log(`Updated "${title}" on Discord.`);
+        done++;
+      } else if (kind === 'D') {
+        const [, rhid] = row;
+        if (!byId.has(rhid) || state.failed['D' + rhid] >= 3) continue;
+        await send(cfg, 'DELETE', `${API}/events/${encodeURIComponent(rhid)}`);
+        state.gone = state.gone.filter((x) => x !== rhid);
+        delete state.seen[rhid];
+        byId.delete(rhid);
+        log(`Deleted an event on Discord (${rhid}).`);
+        done++;
+      }
+    } catch (e) {
+      const key = kind === 'N' ? row[1] : kind + row[1];
+      state.failed[key] = (state.failed[key] || 0) + 1;
+      log(`Couldn't ${kind === 'N' ? 'post' : kind === 'E' ? 'update' : 'delete'} on Discord: ${e.message}${state.failed[key] >= 3 ? ' (giving up on this one)' : ''}`);
+    }
+  }
+  return done;
+}
+
+// events that were there last time and aren't now (and haven't started): deleted in Discord
+function trackGone(cfg, state, events) {
+  const now = Date.now() / 1000;
+  const ids = new Set(events.map((e) => String(e.id)));
+  for (const [rhid, start] of Object.entries(state.seen)) {
+    if (!ids.has(rhid) && start > now && !state.gone.includes(rhid)) state.gone.push(rhid);
+    if (start < now - 86400) delete state.seen[rhid];
+  }
+  for (const e of events) state.seen[String(e.id)] = Number(e.startTime);
+  state.gone = state.gone.filter((rhid) => !ids.has(rhid)).slice(-50);
 }
 
 // ---------------------------------------------------------------- run
 let lastText = null;
 async function syncOnce(cfg, { dryRun = false } = {}) {
-  const events = await listEvents(cfg);
-  const { text, people } = toLua(cfg, events);
+  const state = loadState();
+  let events = await listEvents(cfg);
+  if (dryRun) {
+    const sv = savedVariablesFile(cfg);
+    log(`OK: Raid-Helper answered with ${events.length} upcoming event(s).`);
+    log(sv ? `Found Coconomics' saved data: ${sv.file}` : `No Coconomics saved data under ${cfg.wtf} yet (log in once, then /reload).`);
+    log(cfg.postChannel ? `Raid nights posted in game go to channel ${cfg.postChannel} with template ${cfg.templateId}.` : 'postChannelId is empty: raid nights posted in game won\'t go to Discord.');
+    log('Nothing written (--test).');
+    return;
+  }
+  if (await pushChanges(cfg, state, events) > 0) events = await listEvents(cfg);   // read back what we changed
+  trackGone(cfg, state, events);
+  saveState(state);
+  const { text, people } = toLua(cfg, events, state);
   const kept = (text.match(/^  \{ id =/gm) || []).length;
-  if (dryRun) { log(`OK: Raid-Helper answered with ${kept} upcoming event(s) and ${people} sign-up(s). Nothing written (--test).`); return; }
-  if (text.replace(/at = \d+/, '') === (lastText || '').replace(/at = \d+/, '')) { log(`No changes (${kept} event(s), ${people} sign-up(s)).`); return; }
+  if (text.replace(/at = \d+/, '') === (lastText || '').replace(/at = \d+/, '')) return;
   fs.mkdirSync(path.dirname(cfg.out), { recursive: true });
   const tmp = cfg.out + '.tmp';
   fs.writeFileSync(tmp, text, 'utf8');
@@ -161,8 +295,20 @@ async function syncOnce(cfg, { dryRun = false } = {}) {
   const args = process.argv.slice(2);
   if (args.includes('--test')) { await syncOnce(cfg, { dryRun: true }).catch((e) => fail(e.message)); return; }
   if (args.includes('--once')) { await syncOnce(cfg).catch((e) => fail(e.message)); return; }
-  log(`Coconomics Sync: Raid-Helper server ${cfg.serverId}, every ${cfg.every} s. Ctrl+C to stop.`);
-  const tick = () => syncOnce(cfg).catch((e) => log('Sync failed: ' + e.message));
+  log(`Coconomics Sync: Raid-Helper server ${cfg.serverId}, every ${cfg.every} s, both ways. Ctrl+C to stop.`);
+  let busy = false;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+    try { await syncOnce(cfg); } catch (e) { log('Sync failed: ' + e.message); }
+    busy = false;
+  };
   await tick();
   setInterval(tick, cfg.every * 1000);
+  // a /reload or logout saves Coconomics' data: sync right away instead of waiting
+  let seenMtime = savedVariablesFile(cfg)?.mtime || 0;
+  setInterval(() => {
+    const sv = savedVariablesFile(cfg);
+    if (sv && sv.mtime !== seenMtime) { seenMtime = sv.mtime; setTimeout(tick, 2000); }
+  }, 5000);
 })();

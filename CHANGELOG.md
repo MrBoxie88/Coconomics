@@ -6,7 +6,7 @@
 - Fixed players showing twice on sign-ups: the game gives your own name without your surname, so your own messages coming back from the server counted as someone else. Coconomics now learns your full name from the server when you log in
 - Old raid nights are cleaned up: an answer saved under a bare first name moves to the one player with that first name and a surname
 - Add player and `/coco officer add` take a full name with surname
-- Raid-Helper: the new Coconomics Sync companion app (in the GitHub repo's `companion` folder) brings Raid-Helper events and sign-ups from Discord into Coconomics; an officer's client turns them into raid nights on login or `/reload`. `/coco raidhelper` imports again and shows when it last synced
+- Raid-Helper, both ways, with the new Coconomics Sync companion app (in the GitHub repo's `companion` folder): Raid-Helper events and sign-ups from Discord become raid nights, and raid nights posted, moved or deleted in Coconomics are posted, edited or deleted in Raid-Helper. `/coco raidhelper` imports again and shows when it last synced
 
 ## 0.8.2
 
