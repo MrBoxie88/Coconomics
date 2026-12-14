@@ -2,6 +2,7 @@
 
 ## 0.8.4
 
+- Smaller minimap button
 - Ready check: the consumables check shows in a popup (who has no flask or elixirs, who has no food, with "Tell the raid" and "Open raid check") instead of a line in chat. Drag it where you like; it closes by itself when everyone is ready
 - The Coconomics bot replaces Coconomics Sync: a Discord bot that runs on an officer's PC (GitHub repo, `companion` folder). It watches your raid channels and syncs as soon as Raid-Helper posts, edits or deletes an event, keeps syncing raid nights both ways, and posts the night report
 - Night reports for Discord: saved when an officer leaves the raid group or logs out after a raid (or with `/coco report discord`), then posted by the bot; a later report the same night edits the post

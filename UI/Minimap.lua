@@ -6,14 +6,14 @@ local btn
 
 local function place()
     local a = math.rad(CC.DB().minimap.angle or 200)
-    local r = (Minimap:GetWidth() / 2) + 6
+    local r = (Minimap:GetWidth() / 2) + 4
     btn:ClearAllPoints()
     btn:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
 end
 
 local function create()
     btn = CreateFrame("Button", "CoconomicsMinimapButton", Minimap)
-    btn:SetSize(34, 34)
+    btn:SetSize(28, 28)
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(8)
     btn.bg = btn:CreateTexture(nil, "BACKGROUND")
@@ -21,7 +21,7 @@ local function create()
     btn.ring = btn:CreateTexture(nil, "BORDER")
     btn.ring:SetTexture(W.MEDIA .. "ring"); btn.ring:SetAllPoints(); btn.ring:SetVertexColor(W.Color("lagoon"))
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
-    btn.icon:SetTexture(W.MEDIA .. "logo64"); btn.icon:SetPoint("TOPLEFT", 3, -3); btn.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    btn.icon:SetTexture(W.MEDIA .. "logo64"); btn.icon:SetPoint("TOPLEFT", 2, -2); btn.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:RegisterForDrag("LeftButton")
     btn:SetScript("OnClick", function(_, button)
