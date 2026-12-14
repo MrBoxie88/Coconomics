@@ -1,5 +1,15 @@
 # Coconomics
 
+## 0.8.2
+
+- Post a raid night from a calendar: pick the raid, day, start time, raid size and roles
+- Raid sizes (10, 20 or 40-man) on every raid night, with the usual roles filled in; the night shows "12 of 40 signed"
+- Raid buttons for the raids open on WoW Forever: Barrow Deeps (10), Hyjal Summit (20), Onyxia's Lair (40)
+- Officers can edit a raid night after posting it (name, day, time, size, roles); answers stay
+- Officers can click a name on a raid night to change their role or move them (coming, late, bench...), and add players by name
+- The date line on a raid night is no longer cut off by the buttons
+- Gear check only checks the Onyxia attunement
+
 ## 0.8.1
 
 - Raid check no longer looks for world buffs, which don't work in WoW Forever raids

@@ -50,7 +50,8 @@ function GC.MyAttunements()
         naxx = done(9121) or done(9122) or done(9123),
     }
 end
-GC.ATT = { { "ony", "Onyxia" }, { "mc", "Molten Core" }, { "bwl", "Blackwing Lair" }, { "naxx", "Naxxramas" } }
+-- shown in the gear check: only the raids open on WoW Forever that need an attunement
+GC.ATT = { { "ony", "Onyxia" } }
 function GC.MyResists()
     local out = {}
     for _, r in ipairs(GC.RES) do

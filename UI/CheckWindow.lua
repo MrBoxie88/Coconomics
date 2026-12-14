@@ -117,7 +117,7 @@ local function build()
         else row.cells[3]:SetText(W.Hex("mute") .. "inspected|r") end
         if r.att then
             local have = {}
-            for _, a in ipairs(GC.ATT) do if r.att[a[1]] then have[#have + 1] = a[1]:upper() end end
+            for _, a in ipairs(GC.ATT) do if r.att[a[1]] then have[#have + 1] = a[2] end end
             row.cells[4]:SetText(#have > 0 and table.concat(have, " ") or (W.Hex("coral") .. "none|r"))
         else row.cells[4]:SetText(dash) end
     end)

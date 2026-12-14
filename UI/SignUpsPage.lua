@@ -7,17 +7,55 @@ local SU = CC.SignUps
 local selId
 local refresh
 
+-- officers: click a name to change their role or move them
+local editor
+local function editPlayer(name, anchor)
+    local e = selId and SU.Get(selId)
+    if not (e and L.CanEdit()) then return end
+    if not editor then
+        local f = W.Window("CoconomicsSignupEdit", 330, 196)
+        f:SetFrameStrata("DIALOG")
+        f:DragBy(f)
+        f.title = W.Text(f, 16, "text", "head"); f.title:SetPoint("TOPLEFT", 18, -16)
+        local close = W.CloseButton(f); close:SetPoint("TOPRIGHT", -8, -8)
+        close:SetScript("OnClick", function() f:Hide() end)
+        local c1 = W.Text(f, 10, "dim", "bold"); c1:SetPoint("TOPLEFT", 18, -50); c1:SetText("ROLE")
+        f.role = W.Segmented(f, { { "tank", "Tank" }, { "healer", "Healer" }, { "dps", "DPS" } }, function(k)
+            local a = f.e.ans[f.name]
+            SU.AnswerFor(f.e.id, f.name, a and a.s or "coming", nil, k)
+        end, 30)
+        f.role:SetPoint("TOPLEFT", c1, "BOTTOMLEFT", 0, -6)
+        local c2 = W.Text(f, 10, "dim", "bold"); c2:SetPoint("TOPLEFT", 18, -112); c2:SetText("MOVE TO")
+        f.st = {}
+        for k, s in ipairs(SU.STATUS) do
+            local b = W.Button(f, s.label, 56, 28, "ghost")
+            b:SetPoint("TOPLEFT", 18 + (k - 1) * 60, -130)
+            b:SetScript("OnClick", function()
+                local a = f.e.ans[f.name]
+                SU.AnswerFor(f.e.id, f.name, s.key, nil, a and a.ro)
+                f:Hide()
+            end)
+            b.key = s.key
+            f.st[k] = b
+        end
+        editor = f
+    end
+    local f = editor
+    f.e, f.name = e, name
+    local a = e.ans[name] or {}
+    f.title:SetText(CC.Colored(name, a.c))
+    f.role:Select(a.ro or "dps")
+    for _, b in ipairs(f.st) do b:SetOn(a.s == b.key) end
+    f:ClearAllPoints()
+    if anchor then f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) else f:SetPoint("CENTER") end
+    f:Show()
+end
+
 local function build(page)
     local head = CC.PageHeader(page, "Sign-ups", "Raid nights and who is coming")
     local post = head:AddRight(W.Button(page, "Post a raid night", 150, 36, "primary", "plus"))
     post:SetScript("OnClick", function()
-        W.Prompt("Post a raid night", "Name and time, like \"BWL @ Fri 19:30\" or \"MC @ 2026-12-12 20:00\". Add role targets as \"BWL (2/6/17) @ Fri 19:30\" (tanks/healers/DPS). Everyone in the guild with Coconomics sees it.",
-            "Raid @ " .. date("%a", time() + 86400) .. " " .. (CC.RaidNight.Settings().startTime or "19:30"), "Post", function(v)
-                local title, when = v:match("^(.-)%s*@%s*(.+)$")
-                if not title then title, when = v, "" end
-                local e = SU.Post(title, when)
-                if e then selId = e.id; refresh() end
-            end)
+        CC.OpenRaidNight(nil, function(e) selId = e.id; refresh() end)
     end)
 
     -- left: nights
@@ -41,7 +79,7 @@ local function build(page)
         row.day:SetTextColor(W.Color(e.past and "mute" or "lagoonText"))
         row.t:SetText(e.title)
         local c = SU.Counts(e)
-        row.n:SetText(("%d coming · %d late · %d tentative"):format(c.coming, c.late, c.tentative))
+        row.n:SetText(("%d/%d coming · %d late · %d tentative"):format(c.coming + c.late, SU.Size(e), c.late, c.tentative))
         local mine = SU.Mine(e)
         if mine then local s = SU.VALID[mine.s]; row.me:Set(s.label:upper(), W.Color(s.color)) else row.me:Set("ANSWER", W.Color("sunset")) end
     end, 4)
@@ -52,9 +90,12 @@ local function build(page)
     -- right: the selected night
     local body = CreateFrame("Frame", nil, page)
     body:SetPoint("TOPLEFT", left, "TOPRIGHT"); body:SetPoint("BOTTOMRIGHT")
-    local bt = W.Text(body, 22, "text", "head"); bt:SetPoint("TOPLEFT", 24, -20); bt:SetPoint("RIGHT", -480, 0)
-    local bs = W.Text(body, 12, "dim"); bs:SetPoint("TOPLEFT", bt, "BOTTOMLEFT", 0, -6); bs:SetPoint("RIGHT", -480, 0)
-    local del = W.Button(body, "Delete", 80, 32, "danger"); del:SetPoint("TOPRIGHT", -22, -22)
+    local bt = W.Text(body, 22, "text", "head"); bt:SetPoint("TOPLEFT", 24, -22)
+    bt:SetWordWrap(false)
+    -- the date line gets the whole width, under the buttons
+    local bs = W.Text(body, 12, "dim"); bs:SetPoint("TOPLEFT", 24, -58); bs:SetPoint("RIGHT", -22, 0)
+    bs:SetWordWrap(false)
+    local del = W.Button(body, "Delete", 80, 32, "danger"); del:SetPoint("TOPRIGHT", -22, -18)
     del:SetScript("OnClick", function() if selId then W.Confirm("Delete raid night", "Remove this raid night for everyone?", "Delete", function() SU.Delete(selId) end) end end)
     local toBench = W.Button(body, "Fill the bench", 120, 32, "ghost"); toBench:SetPoint("RIGHT", del, "LEFT", -8, 0)
     W.Tip(toBench, "Fill the bench", "Everyone who answered Bench goes on tonight's bench list.")
@@ -62,7 +103,11 @@ local function build(page)
     local toGroups = W.Button(body, "Make groups", 120, 32, "ghost"); toGroups:SetPoint("RIGHT", toBench, "LEFT", -8, 0)
     W.Tip(toGroups, "Make groups", "A new group setup from everyone coming or late, five to a group.")
     toGroups:SetScript("OnClick", function() if selId and SU.ToGroups(selId) then CC.Open("groups") end end)
-    local inv = W.Button(body, "Invite sign-ups", 130, 32, "primary"); inv:SetPoint("RIGHT", toGroups, "LEFT", -8, 0)
+    local edit = W.Button(body, "Edit", 70, 32, "ghost"); edit:SetPoint("RIGHT", toGroups, "LEFT", -8, 0)
+    W.Tip(edit, "Edit raid night", "Change the name, day, time, size or roles. Answers stay.")
+    edit:SetScript("OnClick", function() if selId then CC.OpenRaidNight(selId, function() refresh() end) end end)
+    local inv = W.Button(body, "Invite sign-ups", 130, 32, "primary"); inv:SetPoint("RIGHT", edit, "LEFT", -8, 0)
+    bt:SetPoint("RIGHT", inv, "LEFT", -12, 0)
     W.Tip(inv, "Invite sign-ups", "Invites everyone coming or late who's online and not in the group yet. Shift-click to add the bench.")
     inv:SetScript("OnClick", function() if selId then CC.Invite.SignUps(selId, IsShiftKeyDown and IsShiftKeyDown()) end end)
 
@@ -71,7 +116,7 @@ local function build(page)
     comp:SetPoint("TOPLEFT", 22, -158); comp:SetPoint("TOPRIGHT", -22, -158); comp:SetHeight(46)
     W.Box(comp, "deep", "line", 10)
     comp.parts = {}
-    for k, r in ipairs(SU.ROLES) do
+    for k = 1, #SU.ROLES do
         local t = W.Text(comp, 13, "text", "bold")
         if k == 1 then t:SetPoint("LEFT", 16, 0) else t:SetPoint("LEFT", comp.parts[k - 1], "RIGHT", 24, 0) end
         comp.parts[k] = t
@@ -116,12 +161,39 @@ local function build(page)
     for k, s in ipairs(SU.STATUS) do
         local l = W.List(body, 26, function(row)
             row.t = W.Text(row, 12, "text", "bold"); row.t:SetPoint("LEFT", 4, 0); row.t:SetPoint("RIGHT", -4, 0)
-            W.Tip(row, function(self) return self.data and self.data.note and self.data.name or nil end, function(self) return self.data and self.data.note end)
+            if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+            row:SetScript("OnClick", function(self) if self.data then editPlayer(self.data.name, self) end end)
+            W.Tip(row, function(self) return self.data and (self.data.note or L.CanEdit()) and self.data.name or nil end,
+                function(self)
+                    if not self.data then return end
+                    local tip = self.data.note or ""
+                    if L.CanEdit() then tip = tip .. (tip ~= "" and "\n" or "") .. "|cff5fd3c2Click to change their role or move them|r" end
+                    return tip
+                end)
         end, function(row, d)
             row.t:SetText(CC.Colored(d.name, d.class) .. W.Hex("mute") .. "  " .. (d.role == "tank" and "tank" or (d.role == "healer" and "heal" or "")) .. "|r" .. (d.note and (W.Hex("mute") .. " *|r") or ""))
         end)
         colsF[k] = l
     end
+    -- officers: add someone who answered in Discord or in person
+    local add = W.Button(body, "Add player", 110, 30, "quiet", "plus"); add:SetPoint("BOTTOMRIGHT", -22, 14)
+    W.Tip(add, "Add player", "Sign someone up who told you another way. Click their name after to set the role.")
+    add:SetScript("OnClick", function()
+        if not selId then return end
+        W.Prompt("Add player", "Name, and how they're coming: \"Thorgrim\", \"Thorgrim tank\" or \"Thorgrim healer bench\".", "", "Add", function(v)
+            local name, rest = CC.Trim(v or ""):match("^(%S+)%s*(.*)$")
+            if not name then return end
+            name = CC.Short(name); name = name:sub(1, 1):upper() .. name:sub(2)
+            local role, status
+            for w in rest:lower():gmatch("%a+") do
+                role = role or SU.RoleWord(w)
+                if SU.VALID[w] then status = w end
+            end
+            if SU.AnswerFor(selId, name, status or "coming", nil, role, "added by " .. CC.Me()) then
+                CC.Print(("%s added as %s."):format(name, status or "coming"))
+            end
+        end)
+    end)
     local empty = W.Text(body, 13, "mute", "body", "CENTER")
     empty:SetPoint("CENTER", 0, 40)
 
@@ -129,7 +201,7 @@ local function build(page)
         local w = (body:GetWidth() or 900) - 44
         local cw = (w - 4 * 10) / 5
         for k, f in ipairs(counts) do f:ClearAllPoints(); f:SetPoint("TOPLEFT", 22 + (k - 1) * (cw + 10), -216); f:SetWidth(cw) end
-        for k, l in ipairs(colsF) do l:ClearAllPoints(); l:SetPoint("TOPLEFT", 26 + (k - 1) * (cw + 10), -292); l:SetWidth(cw - 8); l:SetPoint("BOTTOM", 0, 16) end
+        for k, l in ipairs(colsF) do l:ClearAllPoints(); l:SetPoint("TOPLEFT", 26 + (k - 1) * (cw + 10), -292); l:SetWidth(cw - 8); l:SetPoint("BOTTOM", 0, 52) end
     end
     body:SetScript("OnSizeChanged", layout)
 
@@ -147,7 +219,8 @@ local function build(page)
         bt:SetShown(show); bs:SetShown(show); mineBox:SetShown(show)
         for _, f in ipairs(counts) do f:SetShown(show) end
         for _, l in ipairs(colsF) do l:SetShown(show) end
-        del:SetShown(show and can); toBench:SetShown(show and can); toGroups:SetShown(show and can)
+        del:SetShown(show and can); toBench:SetShown(show and can); toGroups:SetShown(show and can); edit:SetShown(show and can); add:SetShown(show and can)
+        if editor and editor:IsShown() and (not can or not e or editor.e ~= e) then editor:Hide() end
         inv:SetShown(show and (can or CC.CanLead())); comp:SetShown(show)
         empty:SetText(show and "" or "Nothing selected.")
         if not e then return end
@@ -155,7 +228,9 @@ local function build(page)
         local c = SU.Counts(e)
         local inH = (e.t - time()) / 3600
         local when = e.t > time() and (inH < 24 and ("in " .. math.max(1, math.floor(inH)) .. " h") or ("in " .. math.floor(inH / 24 + 0.5) .. " days")) or "started"
-        bs:SetText(("%s · %s · posted by %s · %d answer%s"):format(date("%A %d %B, %H:%M", e.t), when, e.o or "?", c.total, c.total == 1 and "" or "s"))
+        local size, all = SU.Size(e), c.coming + c.late
+        bs:SetText(("%s · %s · %s%d-man · %d of %d signed|r · posted by %s"):format(date("%A %d %B, %H:%M", e.t), when,
+            W.Hex(all >= size and "mint" or "text"), size, all, size, e.o or "?"))
         local mine = SU.Mine(e)
         mnote:SetText(mine and ("Answered " .. CC.Ago(mine.t)) or "Let the officers know")
         for _, b in ipairs(myBtns) do b:SetOn(mine and mine.s == b.key) end

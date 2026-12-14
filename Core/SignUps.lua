@@ -52,9 +52,20 @@ function SU.ParseTargets(text)
     local t, h, d = tostring(text or ""):match("(%d+)%s*/%s*(%d+)%s*/%s*(%d+)")
     if t then return { tank = tonumber(t), healer = tonumber(h), dps = tonumber(d) } end
 end
+-- raid sizes and the roles each usually needs
+SU.SIZES = { 10, 20, 40 }
+SU.SIZE_TARGETS = { [10] = { tank = 2, healer = 3, dps = 5 }, [20] = { tank = 2, healer = 5, dps = 13 }, [40] = { tank = 2, healer = 8, dps = 30 } }
 function SU.Targets(e)
     if e and type(e.tg) == "table" then return e.tg end
+    local st = e and SU.SIZE_TARGETS[e.sz]
+    if st then return { tank = st.tank, healer = st.healer, dps = st.dps } end
     return SU.ParseTargets(CC.RaidNight.Settings().roleTargets or "2/8/30") or { tank = 2, healer = 8, dps = 30 }
+end
+-- how many players the night is for: its size, else its role targets added up
+function SU.Size(e)
+    if e and tonumber(e.sz) then return tonumber(e.sz) end
+    local tg = SU.Targets(e)
+    return (tg.tank or 0) + (tg.healer or 0) + (tg.dps or 0)
 end
 -- who is coming (or late), per role
 function SU.RoleCounts(e)
@@ -154,18 +165,33 @@ end
 ------------------------------------------------------------------------
 -- officers: post and remove raid nights
 ------------------------------------------------------------------------
-local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg } end
+local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg, sz = e.sz } end
 
-function SU.Post(title, when, note)
+function SU.Post(title, when, note, tg, size)
     if not L.CanEdit() then CC.Print("Only officers can post raid nights."); return end
     local t = type(when) == "number" and when or SU.ParseWhen(when)
     if not t then CC.Print("Couldn't read that date. Try \"Fri 19:30\" or \"2026-12-12 19:30\"."); return end
-    -- "BWL (2/6/17)": role targets for this night
-    local tg = SU.ParseTargets(title or "")
+    -- "Onyxia's Lair (2/8/30)": role targets for this night
+    tg = tg or SU.ParseTargets(title or "")
     title = (title or ""):gsub("%s*%(%s*%d+%s*/%s*%d+%s*/%s*%d+%s*%)", "")
-    local e = { id = CC.Me() .. "-" .. time() .. "-" .. math.random(100, 999), t = t, title = CC.Trim(title or ""), note = note, o = CC.Me(), u = time(), ans = {}, tg = tg }
+    local e = { id = CC.Me() .. "-" .. time() .. "-" .. math.random(100, 999), t = t, title = CC.Trim(title or ""), note = note, o = CC.Me(), u = time(), ans = {}, tg = tg, sz = tonumber(size) }
     if e.title == "" then e.title = "Raid" end
     SU.Data()[e.id] = e
+    CC.Send("EV", { e = wire(e) }, "GUILD")
+    CC:Fire("SIGNUPS")
+    return e
+end
+-- change a night's name, day and time, roles or size; answers stay
+function SU.Edit(id, title, t, tg, size)
+    local e = SU.Get(id)
+    if not e then return end
+    if not L.CanEdit() then CC.Print("Only officers can change raid nights."); return end
+    title = CC.Trim(title or "")
+    e.title = title ~= "" and title:sub(1, 60) or e.title
+    e.t = tonumber(t) or e.t
+    if type(tg) == "table" then e.tg = { tank = tg.tank or 0, healer = tg.healer or 0, dps = tg.dps or 0 } end
+    e.sz = tonumber(size) or e.sz
+    e.u = math.max(time(), (e.u or 0) + 1)
     CC.Send("EV", { e = wire(e) }, "GUILD")
     CC:Fire("SIGNUPS")
     return e
@@ -193,13 +219,15 @@ function SU.Answer(id, status, note)
 end
 
 -- an officer answers for someone without Coconomics (they whispered "signup coming")
-function SU.AnswerFor(id, name, status, class, role)
+-- (also used by officers to move someone or change their role: their note stays)
+function SU.AnswerFor(id, name, status, class, role, note)
     local e = SU.Get(id)
     if not e or not VALID[status] or not L.CanEdit() then return false end
     e.ans = e.ans or {}
     local had = e.ans[name]
+    class = class or (had and had.c) or CC.ClassOf(name)
     role = ROLE[role] and role or (had and had.ro) or guessRole(class)
-    local a = { s = status, c = class, t = time(), n = "by whisper", ro = role }
+    local a = { s = status, c = class, t = math.max(time(), (had and had.t or 0) + 1), n = note or (had and had.n) or "by whisper", ro = role }
     e.ans[name] = a
     CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, f = name, ro = a.ro }, "GUILD")
     CC:Fire("SIGNUPS")
@@ -255,6 +283,8 @@ local function merge(w, who)
         if type(w.tg) == "table" and tonumber(w.tg.tank) then
             e.tg = { tank = tonumber(w.tg.tank) or 0, healer = tonumber(w.tg.healer) or 0, dps = tonumber(w.tg.dps) or 0 }
         end
+        local sz = tonumber(w.sz)
+        if sz and sz >= 5 and sz <= 40 then e.sz = sz end
     end
     if type(w.ans) == "table" then
         for name, a in pairs(w.ans) do
