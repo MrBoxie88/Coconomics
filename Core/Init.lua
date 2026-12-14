@@ -4,7 +4,7 @@ Coconomics = CC
 do
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = meta and meta("Coconomics", "Version")
-    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.8.0"
+    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.8.1"
 end
 -- where players get updates
 CC.DOWNLOAD = {

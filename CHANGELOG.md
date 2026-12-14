@@ -1,6 +1,6 @@
 # Coconomics
 
-## Unreleased
+## 0.8.1
 
 - Raid check no longer looks for world buffs, which don't work in WoW Forever raids
 
