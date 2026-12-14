@@ -12,25 +12,22 @@ WoW addons can't go online, so the bot is the link: it reads and writes Coconomi
 
 Only an **officer's** game turns Raid-Helper events into raid nights and saves reports, so an officer runs the bot.
 
-## Setup (once, about 10 minutes)
+## Setup (once, about 5 minutes)
+
+You don't edit any files: the bot asks for two things in its window, and the rest is a setup wizard in Discord.
 
 1. **Node.js**: install the LTS version from nodejs.org.
-2. **Make the bot** at https://discord.com/developers/applications:
-   - New Application, name it "Coconomics".
-   - **Bot** tab: Reset Token, copy the token. Keep it private: anyone with it can act as your bot.
-   - No privileged intents are needed (the bot never reads message text).
-3. **Invite it**: **OAuth2** tab › URL Generator › scopes `bot`; permissions **View Channels**, **Send Messages**, **Read Message History**. Open the URL and add it to your server. Make sure it can see your raid channels and the reports channel.
-4. **Fill in `config.json`**: copy `config.example.json` to `config.json`. Turn on Discord's Developer Mode (Settings › Advanced) so you can right-click things and Copy ID.
-   - **raidHelper.serverId**: right-click your server icon › Copy Server ID.
-   - **raidHelper.apiKey**: type `/apikey` to Raid-Helper in a channel of your server and copy the key (the *server* key). Keep it private.
-   - **raidHelper.postChannels**: the channel for each raid size: `"10"` Barrow Deeps, `"20"` Hyjal Summit, `"40"` Onyxia's Lair, `"other"` for any other size. The bot watches these channels, and events read from them get that raid size.
-   - **raidHelper.leaderId**: your Discord user ID (right-click your name › Copy User ID), shown as the leader of events posted from the game.
-   - **raidHelper.templateId**: `wowforever`.
-   - **discord.botToken**: the token from step 2.
-   - **discord.reportChannelId**: the channel for night reports.
-   - **addonsFolder**: your `Interface\AddOns` folder (the default is WoW Forever's usual place).
-   - **names**: Raid-Helper shows Discord names. Map anyone whose Discord name isn't their character's, with the surname if they have one: `"Bigdave": "Thorgrim Ironhide"`.
-5. **Check it**: double-click **Start Coconomics bot.bat** once (it installs discord.js the first time), close it, then in a terminal in this folder run `node coconomics-bot.js --test`.
+2. **Make the bot** at https://discord.com/developers/applications: New Application, name it "Coconomics", then **Bot** tab › **Reset Token** and copy the token. Keep it private: anyone with it can act as your bot. No privileged intents are needed.
+3. **Start it**: double-click **Start Coconomics bot.bat**. The first time it installs discord.js, finds your WoW Forever AddOns folder (or asks where it is) and asks for the bot token: paste it and press Enter. It then prints an **invite link**: open it and add the bot to your server.
+4. **Set it up in Discord**: the bot posts a **Set up Coconomics** button in your server (or type `/coconomics setup`). Only members who can manage the server can use it.
+   - **Step 1**: pick the channel where Raid-Helper posts 10-man (Barrow Deeps), 20-man (Hyjal Summit) and 40-man (Onyxia's Lair) raids, and the channel for night reports.
+   - **Step 2**: paste the Raid-Helper API key. Get it by typing `/apikey` to Raid-Helper in a channel of your server. The bot checks it with Raid-Helper before saving it.
+   - Whoever runs the setup becomes the leader on events posted from the game.
+5. **Match names**: Raid-Helper shows Discord names. For anyone whose Discord name isn't their character's: `/coconomics name member:@Bigdave character:Thorgrim Ironhide` (with the surname if they have one).
+
+`/coconomics status` shows what the bot is set up to do. Run `/coconomics setup` again any time to change channels or the key.
+
+Everything is saved in `config.json` and `state.json` in this folder. Keep them private: they hold the bot token and the Raid-Helper key. `config.example.json` shows the settings if you'd rather fill them in by hand, or run without a bot.
 
 ## Raid nights
 
