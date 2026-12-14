@@ -191,7 +191,7 @@ end
 ------------------------------------------------------------------------
 -- officers: post and remove raid nights
 ------------------------------------------------------------------------
-local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg, sz = e.sz } end
+local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg, sz = e.sz, rh = e.rh } end
 
 function SU.Post(title, when, note, tg, size)
     if not L.CanEdit() then CC.Print("Only officers can post raid nights."); return end
@@ -311,6 +311,7 @@ local function merge(w, who)
         end
         local sz = tonumber(w.sz)
         if sz and sz >= 5 and sz <= 40 then e.sz = sz end
+        if type(w.rh) == "string" and #w.rh <= 40 then e.rh = w.rh end
     end
     if type(w.ans) == "table" then
         for name, a in pairs(w.ans) do

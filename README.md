@@ -30,6 +30,10 @@ Your guild's officers pick one in Settings, and everyone in the guild with Cocon
 - **Whisper commands** for raiders without the addon
 - **Update notice**: tells you when a guildmate runs a newer version
 
+## Raid-Helper
+
+Using Raid-Helper for sign-ups in Discord? The **Coconomics Sync** app in [`companion`](companion) runs on an officer's PC and brings your Raid-Helper events and sign-ups into Coconomics. See its README for setup.
+
 ## Whisper commands (no addon needed)
 
 Whisper the loot master:

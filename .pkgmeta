@@ -9,3 +9,4 @@ ignore:
   - docs
   - .github
   - .gitignore
+  - companion

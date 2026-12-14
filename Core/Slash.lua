@@ -94,6 +94,9 @@ SlashCmdList.COCONOMICS = function(msg)
             CC.Print(("Officers: %s and up%s. Guild master: /coco officer add Name, /coco officer remove Name."):format(
                 CC.RankName(GS.OfficerRank() or CC.Ledger.Settings().officerRank or 1), #adm > 0 and (", plus " .. table.concat(adm, ", ")) or ""))
         end
+    elseif cmd == "raidhelper" or cmd == "rh" then
+        CC.Print(CC.RaidHelper.Status() .. ".")
+        CC.RaidHelper.Import()
     elseif cmd == "setup" or cmd == "wizard" then
         CC.OpenWizard()
     elseif cmd == "assign" or cmd == "assignments" then
@@ -128,6 +131,6 @@ SlashCmdList.COCONOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
+        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco signups · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco raidhelper · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
     end
 end

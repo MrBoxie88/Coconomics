@@ -1,0 +1,13 @@
+{
+  "raidHelper": {
+    "serverId": "PASTE YOUR DISCORD SERVER ID",
+    "apiKey": "PASTE THE KEY FROM /apikey",
+    "channels": []
+  },
+  "addonsFolder": "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns",
+  "daysAhead": 14,
+  "everySeconds": 120,
+  "names": {
+    "DiscordName": "Character Surname"
+  }
+}

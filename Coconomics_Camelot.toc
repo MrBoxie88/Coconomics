@@ -29,6 +29,8 @@ Core\Reserve.lua
 Core\Report.lua
 Core\Consumables.lua
 Core\SignUps.lua
+Sync\RaidHelper.lua
+Core\RaidHelper.lua
 Core\Whisper.lua
 Core\Weekly.lua
 Core\Invite.lua

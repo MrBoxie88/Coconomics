@@ -1,0 +1,2 @@
+-- Coconomics Sync (the companion app) replaces this file with your Raid-Helper events.
+-- Empty until then.
