@@ -1,5 +1,9 @@
 # Coconomics
 
+## 0.8.3
+
+- Fixed players showing twice on sign-ups (and anywhere else names are shown): WoW Forever sends some names with a surname, like "Ice Broccoli", which is now treated as "Ice". Old raid nights are cleaned up on login, keeping each player's latest answer
+
 ## 0.8.2
 
 - Post a raid night from a calendar: pick the raid, day, start time, raid size and roles

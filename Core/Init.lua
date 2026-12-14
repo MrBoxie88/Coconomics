@@ -4,7 +4,7 @@ Coconomics = CC
 do
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = meta and meta("Coconomics", "Version")
-    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.8.2"
+    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.8.3"
 end
 -- where players get updates
 CC.DOWNLOAD = {
@@ -20,10 +20,14 @@ CC.Fojji = Fojji
 ------------------------------------------------------------------------
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
 function CC.Readable(v) if v == nil or secret(v) then return nil end return v end
+-- a character's own name: no realm, and nothing after a space (WoW Forever can send
+-- "Name Surname" in chat and addon messages, while UnitName gives just "Name")
 function CC.Short(n)
     n = CC.Readable(n)
     if type(n) ~= "string" then return nil end
-    return (strsplit("-", n))
+    n = (strsplit("-", n))
+    n = n:match("^%s*(%S+)") or n
+    return n
 end
 function CC.Me() return CC.Short(UnitName("player")) end
 function CC.Print(msg)

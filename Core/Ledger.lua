@@ -82,20 +82,22 @@ local function cleanNames(w)
     if type(w) ~= "table" then return nil end
     local out = {}
     for i = 1, math.min(#w, 80) do
-        if type(w[i]) == "string" and #w[i] > 0 and #w[i] <= 24 then out[#out + 1] = w[i] end
+        local n = type(w[i]) == "string" and CC.Short(w[i]) or nil
+        if n and #n > 0 and #n <= 24 then out[#out + 1] = n end
     end
     return out
 end
 
 function L.Clean(e)
     if type(e) ~= "table" then return nil end
-    local a, s, t = e.a, tonumber(e.s), tonumber(e.t)
+    local a, s, t = type(e.a) == "string" and CC.Short(e.a) or nil, tonumber(e.s), tonumber(e.t)
     if type(a) ~= "string" or not s or s < 1 or s % 1 ~= 0 or not t then return nil end
     if not KINDS[e.k] then return nil end
     local out = { id = a .. "#" .. s, a = a, s = s, t = t, k = e.k }
     if e.k == "undo" then
         if type(e.u) ~= "string" then return nil end
-        out.u = e.u
+        local un, us = e.u:match("^(.-)#(%d+)$")
+        out.u = un and (CC.Short(un) .. "#" .. us) or e.u
     elseif e.k == "att" then
         -- attendance: who was there for a boss or the start of the raid
         out.w = cleanNames(e.w)
@@ -103,7 +105,7 @@ function L.Clean(e)
     elseif e.k == "alt" then
         out.w = cleanNames(e.w)
         if not out.w or #out.w ~= 1 then return nil end
-        out.m = type(e.m) == "string" and e.m ~= "" and e.m or nil   -- nil main = unlink
+        out.m = type(e.m) == "string" and e.m ~= "" and CC.Short(e.m) or nil   -- nil main = unlink
     else
         if not CURRENCIES[e.c] then return nil end
         out.c = e.c

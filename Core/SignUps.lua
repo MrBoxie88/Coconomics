@@ -87,6 +87,22 @@ function SU.Data()
     local list = d.events[key]
     -- forget nights older than two weeks
     for id, e in pairs(list) do if (e.t or 0) < time() - 14 * 86400 then list[id] = nil end end
+    -- one answer per player: "Name Surname" and "Name-Realm" are the same person as "Name"
+    for _, e in pairs(list) do
+        if e.ans and not e.namesFixed then
+            local moves = {}
+            for name in pairs(e.ans) do
+                local short = CC.Short(name)
+                if short and short ~= name then moves[#moves + 1] = { name, short } end
+            end
+            for _, m in ipairs(moves) do
+                local a, have = e.ans[m[1]], e.ans[m[2]]
+                if not have or (a.t or 0) > (have.t or 0) then e.ans[m[2]] = a end
+                e.ans[m[1]] = nil
+            end
+            e.namesFixed = true
+        end
+    end
     return list
 end
 
@@ -288,7 +304,8 @@ local function merge(w, who)
     end
     if type(w.ans) == "table" then
         for name, a in pairs(w.ans) do
-            if type(name) == "string" and type(a) == "table" and VALID[a.s] then
+            name = type(name) == "string" and CC.Short(name) or nil
+            if name and type(a) == "table" and VALID[a.s] then
                 local have = e.ans[name]
                 if not have or (tonumber(a.t) or 0) > (have.t or 0) then
                     e.ans[name] = { s = a.s, c = type(a.c) == "string" and a.c or nil, t = tonumber(a.t) or 0, n = type(a.n) == "string" and a.n:sub(1, 80) or nil, ro = ROLE[a.ro] and a.ro or nil }
