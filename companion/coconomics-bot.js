@@ -678,7 +678,9 @@ async function startBot(getCfg, onSetup, tick) {
     try {
       await syncOnce(cfg);
       if (client) await postReports(cfg, loadState(), client);
-    } catch (e) { log('Sync failed: ' + e.message); }
+      // the window's title shows it's alive, without filling the window with lines
+      process.title = `Coconomics bot · checked ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    } catch (e) { log('Sync failed: ' + e.message); process.title = 'Coconomics bot · sync failed, see window'; }
     busy = false;
     if (again) { again = false; tick(); }
   };
@@ -688,16 +690,20 @@ async function startBot(getCfg, onSetup, tick) {
   if (cfg.botToken) client = await startBot(getCfg, onSetup, tick);
   else if (!cfg.ready) fail('Without a bot token, fill in config.json by hand (see config.example.json): missing ' + cfg.missing.join(', ') + '.');
   log(cfg.ready
-    ? `Raid-Helper server ${cfg.serverId}, both ways${client ? ', watching Discord' : `, every ${cfg.every} s`}. Ctrl+C to stop.`
+    ? `Raid-Helper server ${cfg.serverId}, both ways${client ? ', watching Discord' : ''}, checking every ${cfg.every} s. Ctrl+C to stop.`
     : 'Waiting for setup: run /coconomics setup in your Discord server. Ctrl+C to stop.');
   await tick();
-  // with the bot watching Discord, a slow safety check is enough
-  setInterval(tick, (client ? Math.max(cfg.every, 600) : cfg.every) * 1000);
+  // Raid-Helper is checked every couple of minutes too, in case a change in Discord was missed
+  setInterval(tick, cfg.every * 1000);
   // a /reload or logout saves Coconomics' data: sync right away instead of waiting
   let seenMtime = 0;
   setInterval(() => {
     if (!cfg.ready) return;
     const sv = savedVariablesFile(cfg);
-    if (sv && sv.mtime !== seenMtime) { const first = seenMtime === 0; seenMtime = sv.mtime; if (!first) setTimeout(tick, 2000); }
+    if (sv && sv.mtime !== seenMtime) {
+      const first = seenMtime === 0;
+      seenMtime = sv.mtime;
+      if (!first) { log('The game saved (a /reload or logout): syncing.'); setTimeout(tick, 2000); }
+    }
   }, 5000);
 })();

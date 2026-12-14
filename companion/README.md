@@ -31,7 +31,13 @@ Everything is saved in `config.json` and `state.json` in this folder. Keep them 
 
 ## Raid nights
 
-Double-click **Start Coconomics bot.bat** before the raid and leave the window open. It says what it does: "Raid-Helper changed an event: syncing", "Posted Hyjal Summit (20-man) to Discord", "Posted the night report to Discord".
+Double-click **Start Coconomics bot.bat** before the raid and leave the window open. Don't click inside the window: Windows pauses a program while text in its window is selected (press Esc or Enter if it ever looks stuck). The window's title shows when it last checked.
+
+**How often it syncs:**
+- A Raid-Helper post, edit or sign-up in one of your raid channels: about 5 seconds later.
+- Anything else in Raid-Helper: within 2 minutes (it checks on a timer too).
+- A `/reload` or logout in game: about 5 seconds later.
+- The game only reads what the bot wrote when you log in or `/reload`. So a change in Discord shows in game at your next `/reload`, and a raid night you post in game needs two: one to save it, one (a few seconds later) to link it to its new Discord event. It says what it does: "Raid-Helper changed an event: syncing", "Posted Hyjal Summit (20-man) to Discord", "Posted the night report to Discord".
 
 Without a bot token it still syncs Raid-Helper, checking every couple of minutes, but doesn't post reports.
 
