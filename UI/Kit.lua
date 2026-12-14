@@ -515,6 +515,7 @@ function W.Card(parent, title, desc)
         c.desc:SetText(desc)
         c.y = 64
     end
+    c.top = c.y
     -- a setting row: label + help on the left, a control on the right
     function c:Row(label, help, control)
         local r = CreateFrame("Frame", nil, self)
@@ -535,14 +536,31 @@ function W.Card(parent, title, desc)
         control:ClearAllPoints()
         control:SetPoint("RIGHT", 0, 0)
         r.label:SetPoint("RIGHT", control, "LEFT", -12, 0)
+        self.items = self.items or {}
+        table.insert(self.items, { f = r, h = r:GetHeight(), x = 18, right = true })
         self.y = self.y + r:GetHeight()
         self:SetHeight(self.y + 10)
         return r
+    end
+    -- hide rows that don't apply; the rest close up the gap
+    function c:Relayout()
+        local y = self.top or 46
+        for _, it in ipairs(self.items or {}) do
+            if it.f:IsShown() then
+                it.f:ClearAllPoints()
+                it.f:SetPoint("TOPLEFT", it.x, -y)
+                if it.right then it.f:SetPoint("RIGHT", -18, 0) end
+                y = y + it.h + (it.gap or 0)
+            end
+        end
+        self:SetHeight(y + 10)
     end
     function c:Add(widget, height, gap)
         widget:SetParent(self)
         widget:ClearAllPoints()
         widget:SetPoint("TOPLEFT", 18, -self.y)
+        self.items = self.items or {}
+        table.insert(self.items, { f = widget, h = height or widget:GetHeight() or 30, gap = gap or 10, x = 18 })
         self.y = self.y + (height or widget:GetHeight() or 30) + (gap or 10)
         self:SetHeight(self.y + 8)
         return widget

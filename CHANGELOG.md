@@ -13,6 +13,7 @@
 - Gear check: missing enchants, resistances and attunements (Raid check › Gear, `/coco gear`)
 - Discord export: ready-made posts for standings, tonight's loot and sign-ups (`/coco discord`)
 - First-time setup wizard for new guilds (`/coco setup`)
+- Settings follow the loot system: rows it doesn't use (DKP or EP/GP values, decay, boss and on-time points, point imports, item prices, anonymous votes) are hidden, and the cards close up
 
 ## 0.7.0
 
