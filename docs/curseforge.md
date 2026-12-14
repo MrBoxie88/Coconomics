@@ -40,7 +40,7 @@ Your officers choose once, and everyone in the guild with Coconomics follows. Pa
 - **Attendance** tracked night by night
 - **Bench:** players whisper "bench" to join and get a share of the points
 - **Group setups:** drag-and-drop raid groups, then sort the raid with one click
-- **Raid check:** flasks, elixirs, food and world buffs on everyone, with an optional reward for coming prepared
+- **Raid check:** flasks, elixirs and food on everyone, with an optional reward for coming prepared
 - **End-of-night report:** bosses, loot, points and attendance as Markdown, ready for Discord
 
 ## Plan ahead

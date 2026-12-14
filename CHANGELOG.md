@@ -1,5 +1,9 @@
 # Coconomics
 
+## Unreleased
+
+- Raid check no longer looks for world buffs, which don't work in WoW Forever raids
+
 ## 0.8.0
 
 - Only officers can change settings. Raiders see their own options (auto-pass, window) and who the officers are

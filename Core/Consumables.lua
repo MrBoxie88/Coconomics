@@ -1,7 +1,7 @@
 local _, CC = ...
 local L = CC.Ledger
 
--- Consumables and buff check: flasks, elixirs, food and world buffs on everyone in the raid.
+-- Consumables check: flasks, elixirs and food on everyone in the raid (world buffs don't work in WoW Forever raids).
 local C = {}
 CC.Consumables = C
 
@@ -11,12 +11,7 @@ local ELIXIR = {
     [17537] = "Brute Force", [3593] = "Fortitude", [11348] = "Superior Defense", [11334] = "Greater Agility", [24363] = "Mageblood",
     [11396] = "Greater Intellect", [21920] = "Frost Power", [16323] = "Juju Power", [16329] = "Juju Might",
 }
-local WORLD = {
-    [22888] = "Rallying Cry", [16609] = "Warchief's Blessing", [24425] = "Zandalar", [15366] = "Songflower",
-    [22817] = "Fengus", [22818] = "Mol'dar", [22820] = "Slip'kik",
-    [23768] = "DMF", [23766] = "DMF", [23738] = "DMF", [23737] = "DMF", [23735] = "DMF", [23736] = "DMF", [23767] = "DMF", [23769] = "DMF",
-}
-C.FLASK, C.ELIXIR, C.WORLD = FLASK, ELIXIR, WORLD
+C.FLASK, C.ELIXIR = FLASK, ELIXIR
 local WELL_FED = "Well Fed"
 
 -- name, spellId of buff i on a unit
@@ -34,7 +29,6 @@ end
 function C.Classify(name, spellId)
     if FLASK[spellId] then return "flask", FLASK[spellId] end
     if ELIXIR[spellId] then return "elixir", ELIXIR[spellId] end
-    if WORLD[spellId] then return "world", WORLD[spellId] end
     if not name then return nil end
     if name == WELL_FED or name:find("Well Fed") then return "food", name end
     if name:find("^Flask of") then return "flask", name:gsub("^Flask of t?h?e? ?", "") end
@@ -43,19 +37,14 @@ function C.Classify(name, spellId)
 end
 
 function C.ScanUnit(unit)
-    local r = { flask = nil, elixirs = {}, food = false, world = {} }
+    local r = { flask = nil, elixirs = {}, food = false }
     for i = 1, 40 do
         local name, spellId = buff(unit, i)
         if not name then break end
         local kind, label = C.Classify(name, spellId)
         if kind == "flask" then r.flask = label
         elseif kind == "elixir" then r.elixirs[#r.elixirs + 1] = label
-        elseif kind == "food" then r.food = true
-        elseif kind == "world" then
-            local dup = false
-            for _, w in ipairs(r.world) do if w == label then dup = true end end
-            if not dup then r.world[#r.world + 1] = label end
-        end
+        elseif kind == "food" then r.food = true end
     end
     return r
 end

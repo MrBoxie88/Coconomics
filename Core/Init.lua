@@ -127,7 +127,7 @@ local DEFAULTS = {
     passOnTimeout = true, -- unanswered items count as Pass when the timer runs out
     autoPass = true,      -- items you can't use are passed for you
     autoTrade = true,     -- awarded items go into the trade window with their winner
-    buffCheck = true,     -- check flasks, elixirs, food and world buffs on a ready check
+    buffCheck = true,     -- check flasks, elixirs and food on a ready check
 }
 function CC.DB()
     CoconomicsDB = CoconomicsDB or {}

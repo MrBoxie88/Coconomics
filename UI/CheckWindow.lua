@@ -5,7 +5,7 @@ local C = CC.Consumables
 local V = CC.Version
 local GC = CC.GearCheck
 
--- Raid check: consumables and world buffs, and who runs which Coconomics version.
+-- Raid check: consumables, gear, and who runs which Coconomics version.
 local frame
 local tab = "buffs"
 local refresh
@@ -49,11 +49,11 @@ local function build()
     end)
 
     -- consumables table
-    f.bcols = W.Columns(f, { { "Player", 150 }, { "Flask", 130 }, { "Elixirs", nil }, { "Food", 50, "CENTER" }, { "World buffs", 150 }, { "", 70, "RIGHT" } })
+    f.bcols = W.Columns(f, { { "Player", 150 }, { "Flask", 130 }, { "Elixirs", nil }, { "Food", 60, "CENTER" }, { "", 90, "RIGHT" } })
     f.bcols:SetPoint("TOPLEFT", 22, -124); f.bcols:SetPoint("TOPRIGHT", -26, -124)
     f.blist = W.List(f, 30, function(row)
         row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
-        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 11, "text"), W.Text(row, 11, "sub"), W.Text(row, 12, "text", "bold", "CENTER"), W.Text(row, 11, "dim"), W.Text(row, 11, "text", "bold", "RIGHT") }
+        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 11, "text"), W.Text(row, 11, "sub"), W.Text(row, 12, "text", "bold", "CENTER"), W.Text(row, 11, "text", "bold", "RIGHT") }
         for _, c in ipairs(row.cells) do c:SetWordWrap(false) end
         row:SetScript("OnSizeChanged", function(self) f.bcols:Layout(self, function(i) return self.cells[i] end) end)
     end, function(row, r)
@@ -63,8 +63,7 @@ local function build()
         row.cells[2]:SetText(r.flask and (W.Hex("mint") .. r.flask .. "|r") or (#r.elixirs >= 2 and (W.Hex("mute") .. "elixirs|r") or (W.Hex("coral") .. "none|r")))
         row.cells[3]:SetText(#r.elixirs > 0 and table.concat(r.elixirs, ", ") or dash)
         row.cells[4]:SetText(r.food and (W.Hex("mint") .. "yes|r") or (W.Hex("coral") .. "no|r"))
-        row.cells[5]:SetText(#r.world > 0 and table.concat(r.world, ", ") or dash)
-        row.cells[6]:SetText(not r.online and (W.Hex("mute") .. "offline|r") or (r.ok and (W.Hex("mint") .. "Ready|r") or (W.Hex("sunset") .. "Missing|r")))
+        row.cells[5]:SetText(not r.online and (W.Hex("mute") .. "offline|r") or (r.ok and (W.Hex("mint") .. "Ready|r") or (W.Hex("sunset") .. "Missing|r")))
     end)
     f.blist:SetPoint("TOPLEFT", f.bcols, "BOTTOMLEFT", 0, -4); f.blist:SetPoint("BOTTOMRIGHT", -22, 52)
 

@@ -25,7 +25,7 @@ Your guild's officers pick one in Settings, and everyone in the guild with Cocon
 - **Sign-ups**: officers post raid nights and the guild answers
 - **Loot plan**: tonight's bosses in kill order, with priorities, wishlists, reserves and prices for every item. That's My BiS and softres.it imports. Boss loot is learned in game and shared across the guild
 - **My stats**: your points, standing, attendance, items won and wishlist
-- **Raid check**: flasks, elixirs, food and world buffs, and who runs which Coconomics version
+- **Raid check**: flasks, elixirs and food, gear (enchants, resistances, attunements), and who runs which Coconomics version
 - **Night report**: bosses, loot, points and attendance as Markdown for Discord
 - **Whisper commands** for raiders without the addon
 - **Update notice**: tells you when a guildmate runs a newer version

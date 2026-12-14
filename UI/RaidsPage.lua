@@ -19,7 +19,7 @@ local function build(page)
     W.Tip(assign, "Boss assignments", "Tank and healer jobs per boss, posted to the raid.")
     assign:SetScript("OnClick", function() CC.OpenAssign() end)
     check:SetScript("OnClick", function() CC.OpenCheck("buffs") end)
-    W.Tip(check, "Raid check", "Flasks, elixirs, food and world buffs, and who has Coconomics.")
+    W.Tip(check, "Raid check", "Flasks, elixirs and food, gear, and who has Coconomics.")
     boss:SetScript("OnClick", function()
         W.Prompt("Boss kill", "The boss's name. Everyone in the raid gets the boss award and attendance, the bench gets its share.",
             "", "Award", function(name) if name ~= "" then RN.BossKill(name, true) end end)
