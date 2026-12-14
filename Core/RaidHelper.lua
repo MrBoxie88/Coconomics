@@ -58,7 +58,9 @@ function RH.Import(quiet)
             local title = type(ev.title) == "string" and CC.Trim(ev.title):sub(1, 60) or "Raid"
             local e = nightFor(id)
             if not e then
-                e = SU.Post(title, t, nil, nil, sizeFor(title))
+                -- the size from the raid's name, else from the Discord channel it's in
+                local sz = tonumber(ev.sz)
+                e = SU.Post(title, t, nil, nil, sizeFor(title) or ((sz and sz >= 5 and sz <= 40) and sz or nil))
                 if e then e.rh = id; SU.Edit(e.id, title, t, nil, e.sz); nights = nights + 1 end
             elseif e.t ~= t or e.title ~= title then
                 SU.Edit(e.id, title, t, nil, e.sz)   -- moved or renamed in Discord

@@ -2,7 +2,12 @@
   "raidHelper": {
     "serverId": "PASTE YOUR DISCORD SERVER ID",
     "apiKey": "PASTE THE KEY FROM /apikey",
-    "postChannelId": "PASTE THE CHANNEL ID WHERE NEW RAID NIGHTS GO",
+    "postChannels": {
+      "10": "PASTE THE 10-MAN CHANNEL ID (Barrow Deeps)",
+      "20": "PASTE THE 20-MAN CHANNEL ID (Hyjal Summit)",
+      "40": "PASTE THE ONYXIA CHANNEL ID",
+      "other": ""
+    },
     "leaderId": "PASTE YOUR DISCORD USER ID",
     "templateId": "wowforever",
     "channels": []

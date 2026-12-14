@@ -17,10 +17,10 @@ Only an **officer's** game client turns the events into raid nights, so an offic
    - **serverId**: your Discord server's ID. In Discord: Settings › Advanced › turn on Developer Mode, then right-click your server's icon › Copy Server ID.
    - **apiKey**: in a channel of your Discord server, type `/apikey` to the Raid-Helper bot and copy the key. It's the *server* key, not the one from `/usersettings`. Keep it private: anyone with it can post events as your server.
    - **addonsFolder**: your `Interface\AddOns` folder (the default is WoW Forever's usual place).
-   - **postChannelId**: the Discord channel where raid nights posted in game go (right-click the channel › Copy Channel ID). Leave it as it is to only bring Discord events into the game.
+   - **postChannels**: the Discord channel for each raid size (right-click the channel › Copy Channel ID). A raid night posted in game goes to the channel for its size: `"10"` for Barrow Deeps, `"20"` for Hyjal Summit, `"40"` for Onyxia's Lair, and `"other"` for any size you don't list. Events read from Discord get the raid size of the channel they're in. Leave them as they are to only bring Discord events into the game.
    - **leaderId**: your Discord user ID (right-click your name › Copy User ID). It's shown as the event's leader.
    - **templateId**: the Raid-Helper template for new events. `wowforever` is WoW Forever's.
-   - **channels** (optional): Discord channel IDs to take events from, for example only `#raids`. Empty means every event.
+   - **channels** (optional): Discord channel IDs to take events from. Empty means every event; if you list any, the raid channels above are always included.
    - **names**: Raid-Helper shows Discord names. If someone's Discord name isn't their character's name, map it here, with the surname if they have one: `"Bigdave": "Thorgrim Ironhide"`.
 4. Check it: open a terminal in this folder and run `node coconomics-sync.js --test`.
 

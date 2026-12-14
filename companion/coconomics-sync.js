@@ -44,15 +44,22 @@ function loadConfig() {
   if (!fs.existsSync(path.join(coco, 'Coconomics.toc'))) fail(`config.json: no Coconomics in ${addons}. Point addonsFolder at your Interface\\AddOns folder.`);
   // WTF sits next to Interface: <_forever_>\Interface\AddOns -> <_forever_>\WTF
   const wtf = c.wtfFolder || path.join(addons, '..', '..', 'WTF');
-  const post = rh.postChannelId && !String(rh.postChannelId).startsWith('PASTE') ? String(rh.postChannelId) : null;
+  const id = (v) => (v && /^\d{5,}$/.test(String(v).trim()) ? String(v).trim() : null);
+  // a channel per raid size ("10", "20", "40"), and "other" for the rest
+  const posts = {};
+  for (const [k, v] of Object.entries(rh.postChannels || {})) if (id(v)) posts[String(k).toLowerCase()] = id(v);
+  if (id(rh.postChannelId) && !posts.other) posts.other = id(rh.postChannelId);   // the old single setting
   return {
     serverId: String(rh.serverId),
-    postChannel: post,
+    posts,
     leaderId: rh.leaderId && !String(rh.leaderId).startsWith('PASTE') ? String(rh.leaderId) : null,
     templateId: String(rh.templateId || 'wowforever'),
     wtf,
     apiKey: key,
-    channels: Array.isArray(rh.channels) ? rh.channels.map(String) : [],
+    // events are read from these channels (the raid channels too); empty = every channel
+    channels: Array.isArray(rh.channels) && rh.channels.length ? [...new Set([...rh.channels.map(String), ...Object.values(posts)])] : [],
+    // which raid size each channel is for, so Discord events get the right size in game
+    sizeOf: Object.fromEntries(Object.entries(posts).filter(([k]) => /^\d+$/.test(k)).map(([k, v]) => [v, Number(k)])),
     daysAhead: Number(c.daysAhead) || 14,
     every: Math.max(60, Number(c.everySeconds) || 120),
     names: c.names || {},
@@ -135,7 +142,7 @@ function toLua(cfg, events, state) {
     const start = Number(e.startTime);
     if (!e.id || !Number.isFinite(start)) continue;
     if (cfg.channels.length && !cfg.channels.includes(String(e.channelId))) continue;
-    lines.push(`  { id = ${lua(String(e.id))}, title = ${lua(e.title || 'Raid')}, t = ${lua(start)}, signups = {`);
+    lines.push(`  { id = ${lua(String(e.id))}, title = ${lua(e.title || 'Raid')}, t = ${lua(start)}, sz = ${lua(cfg.sizeOf[String(e.channelId)] || null)}, signups = {`);
     const seen = new Set();
     for (const s of e.signUps || []) {
       const discord = String(s.name || '').trim();
@@ -207,7 +214,8 @@ async function pushChanges(cfg, state, events) {
         // a raid night posted in game: put it on Discord once
         const [, eid, t, size, title, roles] = row;
         if (state.created[eid] || state.failed[eid] >= 3) continue;
-        if (!cfg.postChannel) { if (!state.failed.__noChannel) { log('A raid night was posted in game, but raidHelper.postChannelId is empty in config.json, so it can\'t go to Discord.'); state.failed.__noChannel = 1; } continue; }
+        const channel = cfg.posts[String(size)] || cfg.posts.other;
+        if (!channel) { if (!state.failed['__noChannel' + size]) { log(`A ${size}-man raid night was posted in game, but config.json has no channel for ${size}-man raids (raidHelper.postChannels), so it can't go to Discord.`); state.failed['__noChannel' + size] = 1; } continue; }
         if (Number(t) < Date.now() / 1000) continue;
         const body = {
           templateId: cfg.templateId,
@@ -217,11 +225,11 @@ async function pushChanges(cfg, state, events) {
           description: `Posted from Coconomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
         };
         if (cfg.leaderId) body.leaderId = cfg.leaderId;
-        const res = await send(cfg, 'POST', `${API}/servers/${cfg.serverId}/channels/${cfg.postChannel}/event`, body);
+        const res = await send(cfg, 'POST', `${API}/servers/${cfg.serverId}/channels/${channel}/event`, body);
         const id = res?.event?.id ?? res?.id;
         if (!id) throw new Error('Raid-Helper didn\'t return the new event');
         state.created[eid] = String(id);
-        log(`Posted "${title}" to Discord.`);
+        log(`Posted "${title}" (${size}-man) to Discord.`);
         done++;
       } else if (kind === 'E') {
         // a night that's on Discord was moved or renamed in game
@@ -272,7 +280,8 @@ async function syncOnce(cfg, { dryRun = false } = {}) {
     const sv = savedVariablesFile(cfg);
     log(`OK: Raid-Helper answered with ${events.length} upcoming event(s).`);
     log(sv ? `Found Coconomics' saved data: ${sv.file}` : `No Coconomics saved data under ${cfg.wtf} yet (log in once, then /reload).`);
-    log(cfg.postChannel ? `Raid nights posted in game go to channel ${cfg.postChannel} with template ${cfg.templateId}.` : 'postChannelId is empty: raid nights posted in game won\'t go to Discord.');
+    const where = Object.entries(cfg.posts).map(([k, v]) => `${/^\d+$/.test(k) ? k + '-man' : 'other raids'} -> ${v}`);
+    log(where.length ? `Raid nights posted in game go to: ${where.join(', ')} (template ${cfg.templateId}).` : 'No postChannels set: raid nights posted in game won\'t go to Discord.');
     log('Nothing written (--test).');
     return;
   }
