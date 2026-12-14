@@ -178,3 +178,75 @@ end
 CC:On("BUFFS", function() if frame then refresh() end end)
 CC:On("VERSION", function() if frame then refresh() end end)
 CC:On("GEAR", function() if frame then refresh() end end)
+
+------------------------------------------------------------------------
+-- the ready check popup: who has no flask or food, for the leader and officers
+------------------------------------------------------------------------
+local pop
+local function names(list, rows)
+    local cls = {}
+    for _, r in ipairs(rows) do cls[r.name] = r.class end
+    local out = {}
+    for _, n in ipairs(list) do out[#out + 1] = CC.Colored(n, cls[n]) end
+    return table.concat(out, ", ")
+end
+local function buildPopup()
+    local f = W.Window("CoconomicsReadyPopup", 420, 220)
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:DragBy(f)
+    -- first time: under the ready check; after that, wherever it was dragged
+    if not CC.DB().windows.CoconomicsReadyPopup then f:ClearAllPoints(); f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
+    f.title = W.Text(f, 16, "text", "head"); f.title:SetPoint("TOPLEFT", 18, -16)
+    f.sub = W.Text(f, 11, "dim"); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+    local close = W.CloseButton(f); close:SetPoint("TOPRIGHT", -8, -8)
+    close:SetScript("OnClick", function() f:Hide() end)
+    local function block(label, y)
+        local cap = W.Text(f, 10, "dim", "bold"); cap:SetPoint("TOPLEFT", 18, y); cap:SetText(label)
+        local t = W.Text(f, 12, "text"); t:SetPoint("TOPLEFT", cap, "BOTTOMLEFT", 0, -4); t:SetPoint("RIGHT", -18, 0)
+        t:SetWordWrap(true); t:SetJustifyH("LEFT")
+        return cap, t
+    end
+    f.capFlask, f.flask = block("NO FLASK OR ELIXIRS", -62)
+    f.capFood, f.food = block("NO FOOD BUFF", -120)
+    f.ok = W.Text(f, 14, "mint", "bold"); f.ok:SetPoint("TOPLEFT", 18, -70)
+    f.ok:SetText("Everyone has a flask or elixirs, and food.")
+    f.more = W.Button(f, "Open raid check", 140, 32, "ghost"); f.more:SetPoint("BOTTOMLEFT", 16, 14)
+    f.more:SetScript("OnClick", function() f:Hide(); CC.OpenCheck("buffs") end)
+    f.tell = W.Button(f, "Tell the raid", 120, 32, "quiet"); f.tell:SetPoint("BOTTOMRIGHT", -16, 14)
+    W.Tip(f.tell, "Tell the raid", "Posts who's missing what in raid chat.")
+    f.tell:SetScript("OnClick", function() C.Announce() end)
+    pop = f
+end
+
+function CC.ShowReadyPopup(rows)
+    if not pop then buildPopup() end
+    local f = pop
+    rows = rows or (C.last and C.last.rows) or {}
+    local flask, food = C.Missing(rows)
+    local online, ready = 0, 0
+    for _, r in ipairs(rows) do if r.online then online = online + 1; if r.ok then ready = ready + 1 end end end
+    f.title:SetText("Ready check · consumables")
+    f.sub:SetText(("%d of %d prepared"):format(ready, online))
+    local all = #flask == 0 and #food == 0
+    f.ok:SetShown(all)
+    f.capFlask:SetShown(#flask > 0); f.flask:SetShown(#flask > 0)
+    f.flask:SetText(names(flask, rows))
+    -- food goes right under the flask list, or at the top if nobody is missing a flask
+    f.capFood:ClearAllPoints()
+    if #flask > 0 then f.capFood:SetPoint("TOPLEFT", f.flask, "BOTTOMLEFT", 0, -12) else f.capFood:SetPoint("TOPLEFT", 18, -62) end
+    f.capFood:SetShown(#food > 0); f.food:SetShown(#food > 0)
+    f.food:SetText(names(food, rows))
+    f.tell:SetShown(not all)
+    local h = 62 + 50 + (all and 30 or 0)
+    if #flask > 0 then h = h + 18 + (f.flask:GetStringHeight() or 14) + 12 end
+    if #food > 0 then h = h + 18 + (f.food:GetStringHeight() or 14) end
+    f:SetHeight(math.max(150, math.min(420, h)))
+    f:Show()
+end
+-- after the ready check: everyone ready closes it soon, otherwise it stays until closed
+function CC.ReadyPopupDone()
+    if not (pop and pop:IsShown()) then return end
+    local flask, food = C.Missing()
+    if #flask == 0 and #food == 0 then C_Timer.After(8, function() if pop then pop:Hide() end end) end
+end

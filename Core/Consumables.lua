@@ -118,15 +118,23 @@ function C.Reward(amount)
     CC.Print(("+%d %s to %d prepared raider%s."):format(tonumber(amount) or 0, L.CurrencyLabel(cur), #names, #names == 1 and "" or "s"))
 end
 
--- a ready check: look, and tell the leader who is missing what
+-- a ready check: look, and show the leader who is missing what in a popup
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("READY_CHECK")
-ev:SetScript("OnEvent", function()
+ev:RegisterEvent("READY_CHECK_FINISHED")
+ev:SetScript("OnEvent", function(_, event)
+    if event == "READY_CHECK_FINISHED" then
+        if CC.ReadyPopupDone then CC.ReadyPopupDone() end
+        return
+    end
     if CC.DB().buffCheck == false then return end
     if not (IsInRaid and IsInRaid()) or not (CC.CanLead() or L.CanEdit()) then return end
     C_Timer.After(1, function()
         local rows = C.Scan()
-        local flask, food = C.Missing(rows)
-        if #flask + #food > 0 then CC.Print("Ready check · " .. C.Summary(rows)) end
+        if CC.ShowReadyPopup then CC.ShowReadyPopup(rows)
+        else
+            local flask, food = C.Missing(rows)
+            if #flask + #food > 0 then CC.Print("Ready check · " .. C.Summary(rows)) end
+        end
     end)
 end)
