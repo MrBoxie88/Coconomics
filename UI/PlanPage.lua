@@ -7,6 +7,11 @@ local SR = CC.Reserve
 -- Loot plan: tonight's raid, boss by boss. A strip of bosses in kill order across the top,
 -- the picked boss's loot as cards, and "your night" (your wishlist items still to drop) on the right.
 local selInst, selBoss
+local query, searchBox = "", nil
+-- picking a raid or a boss leaves the search
+local function clearSearch()
+    if query ~= "" then query = ""; if searchBox then searchBox:SetValue("") end end
+end
 local refresh
 
 -- one redraw for a burst of events (a ledger sync fires hundreds)
@@ -173,7 +178,7 @@ local function build(page)
         row.k = W.Text(row, 9, "mute", "bold", "RIGHT"); row.k:SetPoint("RIGHT", -10, 0)
         row:SetScript("OnEnter", function(self) self.hov:Show() end)
         row:SetScript("OnLeave", function(self) self.hov:Hide() end)
-        row:SetScript("OnClick", function(self) selInst = self.data.name; selBoss = nil; menu:Hide(); refresh() end)
+        row:SetScript("OnClick", function(self) selInst = self.data.name; selBoss = nil; clearSearch(); menu:Hide(); refresh() end)
     end, function(row, x)
         row.t:SetText(x.name)
         row.t:SetTextColor(W.Color(x.name == selInst and "lagoonText" or "sub"))
@@ -207,7 +212,7 @@ local function build(page)
         b.name = W.Text(b, 13, "text", "bold"); b.name:SetPoint("TOPLEFT", b.dot, "TOPRIGHT", 10, 1); b.name:SetPoint("RIGHT", -8, 0)
         b.name:SetWordWrap(false)
         b.state = W.Text(b, 11, "mute", "bold"); b.state:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -4); b.state:SetPoint("RIGHT", -8, 0)
-        b:SetScript("OnClick", function(self) selBoss = self.boss; refresh() end)
+        b:SetScript("OnClick", function(self) selBoss = self.boss; clearSearch(); refresh() end)
         b:SetScript("OnEnter", function(self)
             if not self.on then self.box:Show(); self.box:SetFill("raise", 1); self.box:SetBorder(0, 0, 0, 0) end
             if self.full then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(self.full, 1, 1, 1); GameTooltip:Show() end
@@ -236,7 +241,7 @@ local function build(page)
         row.n:SetWordWrap(false)
         row.w = W.Text(row, 10, "mute"); row.w:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -4); row.w:SetPoint("RIGHT", -8, 0)
         row.w:SetWordWrap(false)
-        row:SetScript("OnClick", function(self) selInst = self.data.inst; selBoss = self.data.boss; refresh() end)
+        row:SetScript("OnClick", function(self) selInst = self.data.inst; selBoss = self.data.boss; clearSearch(); refresh() end)
         row.getLink = function(self) return PL.Link(self.data.id) end
         row:SetScript("OnEnter", function(self) self.box:SetFill("raise", 1) end)
         row:SetScript("OnLeave", function(self) self.box:SetFill("shell", 1) end)
@@ -274,20 +279,20 @@ local function build(page)
     local function makeCard(parent)
         local c = CreateFrame("Button", nil, parent)
         c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        c.box = W.Box(c, "shell", "line", 10)
-        c.icon = W.ItemIcon(c, 36); c.icon:SetPoint("TOPLEFT", 14, -14)
-        c.star = W.IconButton(c, "star", 34); c.star:SetPoint("TOPRIGHT", -12, -14)
+        c.box = W.Box(c, "shell", "line", 8)
+        c.icon = W.ItemIcon(c, 30); c.icon:SetPoint("TOPLEFT", 10, -9)
+        c.star = W.IconButton(c, "star", 26); c.star:SetPoint("TOPRIGHT", -8, -9)
         W.Tip(c.star, "My wishlist", "The council sees your rank when this drops.")
-        c.sr = W.Button(c, "SR", 40, 34, "quiet"); c.sr.fontSize = 11; c.sr:SetPoint("RIGHT", c.star, "LEFT", -6, 0)
+        c.sr = W.Button(c, "SR", 34, 26, "quiet"); c.sr.fontSize = 10; c.sr:SetPoint("RIGHT", c.star, "LEFT", -4, 0)
         W.Tip(c.sr, "Soft reserve", "Reserve this item for tonight.")
-        c.name = W.Text(c, 13, "epic", "bold"); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 10, -1); c.name:SetPoint("RIGHT", c.sr, "LEFT", -8, 0)
+        c.name = W.Text(c, 12, "epic", "bold"); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, -1); c.name:SetPoint("RIGHT", c.sr, "LEFT", -6, 0)
         c.name:SetWordWrap(false)
-        c.meta = W.Text(c, 11, "mute"); c.meta:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -5); c.meta:SetPoint("RIGHT", c.sr, "LEFT", -8, 0)
+        c.meta = W.Text(c, 10, "mute"); c.meta:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.meta:SetPoint("RIGHT", c.sr, "LEFT", -6, 0)
         c.meta:SetWordWrap(false)
         c.rows = {}
         for k, def in ipairs({ { "PRIORITY", "lagoonText" }, { "WISHLISTS", "crown" }, { "RESERVED", "sunset" } }) do
-            local lab = W.Text(c, 10, def[2], "bold"); lab:SetPoint("TOPLEFT", 14, -66 - (k - 1) * 24); lab:SetText(def[1])
-            local v = W.Text(c, 12, "text"); v:SetPoint("LEFT", lab, "LEFT", 82, 0); v:SetPoint("RIGHT", c, "RIGHT", -14, 0)
+            local lab = W.Text(c, 9, def[2], "bold"); lab:SetPoint("TOPLEFT", 10, -47 - (k - 1) * 16); lab:SetText(def[1])
+            local v = W.Text(c, 11, "text"); v:SetPoint("LEFT", lab, "LEFT", 68, 0); v:SetPoint("RIGHT", c, "RIGHT", -10, 0)
             v:SetWordWrap(false)
             c.rows[k] = v
         end
@@ -340,6 +345,7 @@ local function build(page)
         if o and o.min then meta[#meta + 1] = W.Hex("sunset") .. "min bid " .. o.min .. "|r" end
         if int.note then meta[#meta + 1] = W.Hex("lagoonText") .. int.note .. "|r" end
         if d.seen then meta[#meta + 1] = W.Hex("mint") .. "seen dropping|r" end
+        if d.boss then table.insert(meta, 1, W.Hex("sub") .. d.boss .. "|r") end
         c.meta:SetText(table.concat(meta, " · "))
         local p = {}
         for k, n in ipairs(int.prio) do p[#p + 1] = W.Hex("mute") .. k .. ".|r " .. cname(n) end
@@ -367,7 +373,7 @@ local function build(page)
         c.sr:SetScript("OnClick", function() SR.Toggle(d.id) end)
     end
 
-    local CARD_H, GAP = 144, 12
+    local CARD_H, GAP = 98, 8
     local grid = W.List(body, CARD_H, function(row)
         row:EnableMouse(false)
         row.a = makeCard(row); row.b = makeCard(row)
@@ -385,8 +391,16 @@ local function build(page)
     grid:SetPoint("TOPLEFT", 24, -60); grid:SetPoint("BOTTOMRIGHT", -18, 16)
     local empty = W.Text(body, 12, "mute", "body", "CENTER")
     empty:SetPoint("TOPLEFT", grid, "TOPLEFT", 20, -40); empty:SetPoint("RIGHT", grid, "RIGHT", -20, 0); empty:SetWordWrap(true)
-    local hint = W.Text(body, 10, "mute", "body", "RIGHT"); hint:SetPoint("TOPRIGHT", -22, -26)
-    bsub:SetPoint("RIGHT", hint, "LEFT", -12, 0)
+    -- search every raid's loot by item, boss or player
+    local search = W.Input(body, 200, "Search items, bosses, players", nil, function(t)
+        query = CC.Trim(t or ""):lower()
+        refresh()
+    end)
+    search:SetPoint("TOPRIGHT", -18, -16)
+    searchBox = search
+    W.Tip(search, "Search the loot plan", "Item names, bosses, and players on a priority list, a wishlist or a reserve, in every raid. Empty it to go back to the boss.")
+    local hint = W.Text(body, 10, "mute", "body", "RIGHT"); hint:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -4)
+    bsub:SetPoint("RIGHT", search, "LEFT", -12, 0)
 
     refresh = function()
         if not page:IsVisible() then return end
@@ -452,19 +466,55 @@ local function build(page)
         else tag:Hide() end
         bn:SetText(boss and boss.name or "")
         local cards, wanted, seen = {}, 0, 0
-        for _, i in ipairs(boss and boss.items or {}) do
-            local int = PL.Interest(i)
-            if claims(int) > 0 then wanted = wanted + 1 end
-            local isSeen = boss.src and boss.src[i] == "seen"
-            if isSeen then seen = seen + 1 end
-            cards[#cards + 1] = { id = i, int = int, seen = isSeen }
+        if query ~= "" then
+            -- every raid, every boss: items whose name, boss or interested players match
+            local found = {}
+            for _, inst in ipairs(insts) do
+                for _, b in ipairs(inst.bosses) do
+                    local bossHit = b.name:lower():find(query, 1, true) ~= nil
+                    for _, i in ipairs(b.items) do
+                        if not found[i] then
+                            local hit = bossHit
+                            local name = CC.ItemInfo(PL.Link(i))
+                            if not name then want(i) end
+                            if not hit and name and name:lower():find(query, 1, true) then hit = true end
+                            local int = PL.Interest(i)
+                            if not hit then
+                                for _, list in ipairs({ int.prio, int.sr }) do
+                                    for _, n in ipairs(list) do if n:lower():find(query, 1, true) then hit = true end end
+                                end
+                                for _, list in ipairs({ int.wish, int.tmb }) do
+                                    for _, e in ipairs(list) do if e.n:lower():find(query, 1, true) then hit = true end end
+                                end
+                            end
+                            if hit then
+                                found[i] = true
+                                if claims(int) > 0 then wanted = wanted + 1 end
+                                cards[#cards + 1] = { id = i, int = int, seen = b.src and b.src[i] == "seen", boss = b.name .. (#insts > 1 and (" · " .. inst.name) or "") }
+                            end
+                        end
+                    end
+                end
+            end
+            tag:Hide()
+            bn:SetText("Search")
+            bsub:SetText(("%d item%s for \"%s\"%s"):format(#cards, #cards == 1 and "" or "s", query, wanted > 0 and (" · " .. wanted .. " with a plan") or ""))
+        else
+            for _, i in ipairs(boss and boss.items or {}) do
+                local int = PL.Interest(i)
+                if claims(int) > 0 then wanted = wanted + 1 end
+                local isSeen = boss.src and boss.src[i] == "seen"
+                if isSeen then seen = seen + 1 end
+                cards[#cards + 1] = { id = i, int = int, seen = isSeen }
+            end
+            bsub:SetText(boss and (("%d item%s · %d with a plan%s"):format(#cards, #cards == 1 and "" or "s", wanted,
+                seen > 0 and (" · " .. seen .. " seen dropping") or "")) or "")
         end
-        bsub:SetText(boss and (("%d item%s · %d with a plan%s"):format(#cards, #cards == 1 and "" or "s", wanted,
-            seen > 0 and (" · " .. seen .. " seen dropping") or "")) or "")
         local rows2 = {}
         for k = 1, #cards, 2 do rows2[#rows2 + 1] = { cards[k], cards[k + 1] } end
         grid:SetData(rows2)
         empty:SetText(not x and "No loot tables yet. They come from FojjiCore's Codex and Dungeon Journal, and from loot Coconomics sees in sessions."
+            or (#cards == 0 and query ~= "" and "Nothing matches. Items still loading are found once the game has them, so try again in a moment.")
             or (#cards == 0 and "No loot known for this boss yet. Coconomics learns it the first time it drops, from anyone in the guild with the addon, and shares it with everyone." or ""))
         hint:SetText(L.CanEdit() and "Right-click a card: priority · Shift+right-click: price" or "")
 
@@ -520,3 +570,11 @@ CC:On("WISH", upd)
 CC:On("RESERVE", upd)
 CC:On("RAIDNIGHT", upd)
 CC:On("LEDGER", upd)
+
+-- /coco plan <text>: open the loot plan searching for it
+function CC.PlanSearch(text)
+    CC.Open("plan")
+    query = CC.Trim(text or ""):lower()
+    if searchBox then searchBox:SetValue(query) end
+    if refresh then refresh() end
+end

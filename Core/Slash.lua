@@ -64,7 +64,7 @@ SlashCmdList.COCONOMICS = function(msg)
     elseif cmd == "roster" then
         CC.Open("roster")
     elseif cmd == "plan" or cmd == "loot" then
-        CC.Open("plan")
+        if rest ~= "" then CC.PlanSearch(rest) else CC.Open("plan") end
     elseif cmd == "me" or cmd == "stats" then
         CC.Open("stats")
     elseif cmd == "sr" then
@@ -133,6 +133,6 @@ SlashCmdList.COCONOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco roster · /coco plan · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco raidhelper · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
+        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco roster · /coco plan [search] · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco raidhelper · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
     end
 end

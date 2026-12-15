@@ -2,6 +2,7 @@
 
 ## 0.8.4
 
+- Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/coco plan <text>` opens it searching. Smaller, tighter loot cards
 - New Roster page: everyone in the guild with their level, rank, spec, item level and missing enchants. Pick someone to see their gear slot by slot (with enchants), their talents tree by tree, and their professions, resistances, attunements, attendance, items won and guild notes. Raiders with Coconomics share their profile when they log in and when their gear or talents change; anyone else in your group can be inspected. `/coco roster`
 - Removed the Sign-ups and Groups pages
 - Smaller minimap button
