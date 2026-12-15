@@ -5,6 +5,7 @@ local RO = CC.Roster
 -- Roster: everyone in the guild. Pick someone to see a character sheet: gear around their model,
 -- the talent trees as the talent frame draws them, and their professions and raid record.
 local selName
+local showModel
 local filter, sortBy, search = "online", "name", ""
 
 local LEFT_SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9 }        -- head, neck, shoulder, back, chest, shirt, tabard, wrist
@@ -14,6 +15,15 @@ local SLOT_NAME = {}
 for _, s in ipairs(RO.SLOTS) do SLOT_NAME[s[1]] = s[2] end
 local OFFHAND_OK = { INVTYPE_SHIELD = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
 local WHITE = "Interface\\Buttons\\WHITE8x8"
+-- the empty-slot pictures from the character frame
+local SLOT_ART = { [1] = "Head", [2] = "Neck", [3] = "Shoulder", [4] = "Shirt", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [9] = "Wrists", [10] = "Hands", [11] = "Finger", [12] = "Finger", [13] = "Trinket", [14] = "Trinket", [15] = "Chest",
+    [16] = "MainHand", [17] = "SecondaryHand", [18] = "Ranged", [19] = "Tabard" }
+local function emptyArt(f, slot)
+    f.icon.tex:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. (SLOT_ART[slot] or "Chest"))
+    f.icon.tex:SetAlpha(0.55)
+    f.icon.box:SetBorder("border", 1)
+end
 
 local function ago(t)
     if not t then return "never" end
@@ -64,8 +74,9 @@ end
 local function fillSlot(f, slot, str)
     local link = str and RO.LinkFor(str)
     f.icon:SetItem(link)
+    f.icon.tex:SetAlpha(1)
     if not link then
-        f.icon.tex:SetTexture(nil)
+        emptyArt(f, slot)
         f.name:SetText(W.Hex("mute") .. SLOT_NAME[slot] .. "|r")
         f.ench:SetText(""); f.lvl:SetText("")
         return
@@ -125,54 +136,86 @@ local function makeChart(parent)
 end
 
 ------------------------------------------------------------------------
--- a talent tree, drawn as the talent frame does: 4 columns, up to 7 rows
+-- a talent tree, drawn as the talent frame does: its art, the talents in their rows and
+-- columns with arrows between them. Gold: all ranks; green: some; grey: none.
 ------------------------------------------------------------------------
-local CELL = 38
+local STATE = { max = { 0.95, 0.78, 0.20 }, part = { 0.33, 0.86, 0.40 }, open = { 0.42, 0.40, 0.36 }, locked = { 0.24, 0.22, 0.20 } }
 local function makeTree(parent)
     local t = CreateFrame("Frame", nil, parent)
+    if t.SetClipsChildren then pcall(t.SetClipsChildren, t, true) end
     t.box = W.Box(t, "deep", "line", 10)
-    t.bg = t:CreateTexture(nil, "BACKGROUND", nil, 1)
-    t.bg:SetPoint("TOPLEFT", 2, -2); t.bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    t.bg:SetAlpha(0.22)
-    t.name = W.Text(t, 13, "text", "head"); t.name:SetPoint("TOPLEFT", 12, -10); t.name:SetPoint("RIGHT", -44, 0)
+    t.tint = t:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t.tint:SetPoint("TOPLEFT", 1, -1); t.tint:SetPoint("BOTTOMRIGHT", -1, 1); t.tint:SetTexture(WHITE)
+    t.bg = t:CreateTexture(nil, "BACKGROUND", nil, 2)
+    t.bg:SetPoint("TOPLEFT", 1, -1); t.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+    t.bg:SetAlpha(0.35)
+    t.icon = t:CreateTexture(nil, "ARTWORK")
+    t.icon:SetSize(26, 26); t.icon:SetPoint("TOPLEFT", 10, -8); t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t.name = W.Text(t, 13, "text", "head"); t.name:SetPoint("LEFT", t.icon, "RIGHT", 8, 0); t.name:SetPoint("RIGHT", -40, 0)
     t.name:SetWordWrap(false)
-    t.pts = W.Text(t, 20, "sunset", "head", "RIGHT"); t.pts:SetPoint("TOPRIGHT", -10, -6)
-    t.cells = {}
-    t.list = W.Text(t, 11, "sub"); t.list:SetPoint("TOPLEFT", 12, -40); t.list:SetPoint("RIGHT", -10, 0)
+    t.pts = W.Text(t, 20, "crown", "head", "RIGHT"); t.pts:SetPoint("TOPRIGHT", -10, -8)
+    t.rule = t:CreateTexture(nil, "ARTWORK"); t.rule:SetTexture(WHITE); t.rule:SetHeight(1)
+    t.rule:SetPoint("TOPLEFT", 10, -40); t.rule:SetPoint("TOPRIGHT", -10, -40); t.rule:SetVertexColor(0.79, 0.64, 0.29, 0.45)
+    t.lineLayer = CreateFrame("Frame", nil, t); t.lineLayer:SetAllPoints()
+    t.cells, t.lines = {}, {}
+    t.list = W.Text(t, 11, "sub"); t.list:SetPoint("TOPLEFT", 12, -50); t.list:SetPoint("RIGHT", -10, 0)
     t.list:SetJustifyH("LEFT"); t.list:SetJustifyV("TOP"); t.list:SetSpacing(3); t.list:SetWordWrap(true)
     function t:Cell(i)
         local c = self.cells[i]
         if c then return c end
-        c = CreateFrame("Frame", nil, self)
-        c:SetSize(CELL - 4, CELL - 4)
-        c.box = W.Box(c, "raise", "border", 5)
+        c = CreateFrame("Button", nil, self)
+        c:SetFrameLevel(self.lineLayer:GetFrameLevel() + 2)
+        c.edge = c:CreateTexture(nil, "BACKGROUND"); c.edge:SetAllPoints(); c.edge:SetTexture(WHITE)
+        c.inner = c:CreateTexture(nil, "BORDER"); c.inner:SetPoint("TOPLEFT", 2, -2); c.inner:SetPoint("BOTTOMRIGHT", -2, 2)
+        c.inner:SetTexture(WHITE); c.inner:SetVertexColor(0, 0, 0, 1)
         c.tex = c:CreateTexture(nil, "ARTWORK")
-        c.tex:SetPoint("TOPLEFT", 2, -2); c.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+        c.tex:SetPoint("TOPLEFT", 3, -3); c.tex:SetPoint("BOTTOMRIGHT", -3, 3)
         c.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        c.rank = c:CreateFontString(nil, "OVERLAY")
-        c.rank:SetFont(W.Font("mono"), 9, "OUTLINE"); c.rank:SetPoint("BOTTOMRIGHT", 1, 0)
-        c:EnableMouse(true)
+        c.badge = CreateFrame("Frame", nil, c); c.badge:SetSize(16, 13); c.badge:SetPoint("BOTTOMRIGHT", 3, -3)
+        c.badge:SetFrameLevel(c:GetFrameLevel() + 2)
+        c.badgeBg = c.badge:CreateTexture(nil, "BACKGROUND"); c.badgeBg:SetAllPoints(); c.badgeBg:SetTexture(WHITE); c.badgeBg:SetVertexColor(0, 0, 0, 0.9)
+        c.rank = c.badge:CreateFontString(nil, "OVERLAY"); c.rank:SetFont(W.Font("mono"), 9, "OUTLINE"); c.rank:SetPoint("CENTER", 0, 0)
         c:SetScript("OnEnter", function(self)
-            if not self.data then return end
+            local d = self.data
+            if not d then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(self.data.name, 1, 1, 1)
-            GameTooltip:AddLine(("Rank %d/%d"):format(self.data.rank, self.data.max), 0.96, 0.64, 0.35)
+            local ok = d.spell and d.spell > 0 and GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, d.spell)
+            if not ok then GameTooltip:AddLine(d.name or "Talent", 1, 1, 1) end
+            GameTooltip:AddLine(("Rank %d/%d"):format(d.rank, d.max), 0.95, 0.78, 0.2)
             GameTooltip:Show()
         end)
         c:SetScript("OnLeave", function() GameTooltip:Hide() end)
         self.cells[i] = c
         return c
     end
-    function t:Set(tree)
+    function t:Line(i)
+        if self.lines[i] then return self.lines[i] end
+        if not self.lineLayer.CreateLine then return nil end
+        local ok, l = pcall(self.lineLayer.CreateLine, self.lineLayer, nil, "ARTWORK")
+        if not ok or not l then return nil end
+        pcall(l.SetThickness, l, 2)
+        self.lines[i] = l
+        return l
+    end
+    function t:Set(tree, class, index)
         for _, c in ipairs(self.cells) do c:Hide() end
+        for _, l in ipairs(self.lines) do l:Hide() end
         if not tree then self:Hide(); return end
         self:Show()
-        self.name:SetText(tree.n)
+        local cr, cg, cb = CC.ClassColor(class)
+        self.tint:SetVertexColor((cr or 0.5) * 0.16, (cg or 0.5) * 0.16, (cb or 0.5) * 0.16, 1)
+        local names = RO.TREE_NAMES[class or ""]
+        local name = tree.n
+        if (not name or name:match("^Tree %d")) and names then name = names[index] end
+        self.name:SetText(name or ("Tree " .. index))
         self.pts:SetText(tree.p or 0)
         if tree.bg then self.bg:SetTexture("Interface\\TalentFrame\\" .. tree.bg .. "-TopLeft"); self.bg:Show() else self.bg:Hide() end
         local grid = RO.Grid(tree)
+        local icon = tonumber(tree.ic) or tree.ic
+        if not icon then for _, g in ipairs(grid) do if g.icon then icon = g.icon; break end end end
+        if icon then self.icon:SetTexture(icon); self.icon:Show() else self.icon:Hide() end
         if #grid == 0 then
-            -- only the talents taken are known (an older Coconomics, or an inspect that gave no grid)
+            -- only the talents taken are known
             local lines = {}
             for item in (tree.t or ""):gmatch("[^;]+") do
                 local n, r, mx = item:match("^(.-) (%d+)/(%d+)$")
@@ -183,20 +226,64 @@ local function makeTree(parent)
             return
         end
         self.list:Hide()
-        local w = self:GetWidth() or 200
-        local x0 = math.floor((w - 4 * CELL) / 2)
+        -- size the cells to fit: the trees share the page, so they get what room there is
+        local rows, cols = 1, 4
+        for _, g in ipairs(grid) do rows = math.max(rows, g.tier); cols = math.max(cols, g.col) end
+        rows = math.max(rows, self.rows or 1)
+        local w, h = self:GetWidth() or 0, self:GetHeight() or 0
+        if w < 100 then w = 200 end
+        if h < 150 then h = 480 end
+        local stepX = math.min(56, (w - 16) / cols)
+        local stepY = math.min(54, (h - 58) / rows)
+        local size = math.floor(math.max(18, math.min(40, stepX - 8, stepY - 8)))
+        local x0 = (w - cols * stepX) / 2 + (stepX - size) / 2
+        local function at(r, c) return x0 + (c - 1) * stepX, -(50 + (r - 1) * stepY) end
+        local byPos = {}
+        for _, g in ipairs(grid) do byPos[g.tier .. "." .. g.col] = g end
+        -- which talents can be taken: enough points spent above (5 a row) and everything leading in full
+        local incoming = {}
+        for _, g in ipairs(grid) do
+            for _, e in ipairs(g.edges) do local k = e[1] .. "." .. e[2]; incoming[k] = incoming[k] or {}; table.insert(incoming[k], g) end
+        end
+        local li = 0
+        for _, g in ipairs(grid) do
+            for _, e in ipairs(g.edges) do
+                local to = byPos[e[1] .. "." .. e[2]]
+                local l = to and self:Line(li + 1)
+                if l then
+                    li = li + 1
+                    local x1, y1 = at(g.tier, g.col)
+                    local x2, y2 = at(to.tier, to.col)
+                    local sx, sy, ex, ey = x1 + size / 2, y1 - size, x2 + size / 2, y2
+                    if to.tier == g.tier then sx, sy, ex, ey = x1 + size, y1 - size / 2, x2, y2 - size / 2 end
+                    pcall(l.SetStartPoint, l, "TOPLEFT", self, sx, sy)
+                    pcall(l.SetEndPoint, l, "TOPLEFT", self, ex, ey)
+                    local lit = g.rank >= g.max and g.rank > 0
+                    pcall(l.SetColorTexture, l, lit and 0.95 or 0.35, lit and 0.78 or 0.33, lit and 0.2 or 0.3, lit and 0.95 or 0.8)
+                    l:Show()
+                end
+            end
+        end
         for i, g in ipairs(grid) do
             local c = self:Cell(i)
             c.data = g
+            c:SetSize(size, size)
             c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", x0 + (g.col - 1) * CELL + 2, -40 - (g.tier - 1) * (CELL + 4))
+            local x, y = at(g.tier, g.col)
+            c:SetPoint("TOPLEFT", x, y)
             c.tex:SetTexture(g.icon or 134400)
-            local on = g.rank > 0
-            c.tex:SetDesaturated(not on)
-            c.tex:SetAlpha(on and 1 or 0.45)
-            if on and g.rank >= g.max then c.box:SetBorder("sunset", 1) elseif on then c.box:SetBorder("mint", 1) else c.box:SetBorder("border", 1) end
-            c.rank:SetText(on and (g.rank .. "/" .. g.max) or "")
-            c.rank:SetTextColor(W.Color(g.rank >= g.max and "sunset" or "mint"))
+            local state
+            if g.rank > 0 then state = g.rank >= g.max and "max" or "part"
+            else
+                state = (tree.p or 0) >= 5 * (g.tier - 1) and "open" or "locked"
+                for _, from in ipairs(incoming[g.tier .. "." .. g.col] or {}) do if from.rank < from.max then state = "locked" end end
+            end
+            local col = STATE[state]
+            c.edge:SetVertexColor(col[1], col[2], col[3], 1)
+            local lit = g.rank > 0
+            c.tex:SetDesaturated(not lit)
+            c.tex:SetAlpha(lit and 1 or (state == "open" and 0.7 or 0.4))
+            if lit then c.rank:SetText(g.rank); c.rank:SetTextColor(col[1], col[2], col[3]); c.badge:Show() else c.badge:Hide() end
             c:Show()
         end
     end
@@ -213,14 +300,14 @@ local function build(page)
     -- the list
     ------------------------------------------------------------------
     local left = CreateFrame("Frame", nil, page)
-    left:SetPoint("TOPLEFT", 16, -84); left:SetPoint("BOTTOMLEFT", 16, 16); left:SetWidth(380)
-    local find = W.Input(left, 380, "Search names", nil, function(t) search = (t or ""):lower(); page.refresh() end)
+    left:SetPoint("TOPLEFT", 16, -84); left:SetPoint("BOTTOMLEFT", 16, 16); left:SetWidth(350)
+    local find = W.Input(left, 350, "Search names", nil, function(t) search = (t or ""):lower(); page.refresh() end)
     find:SetPoint("TOPLEFT", 0, 0)
     local seg = W.Segmented(left, { { "online", "Online" }, { "raid", "Group" }, { "all", "All" } }, function(k) filter = k; page.refresh() end, 30)
     seg:SetPoint("TOPLEFT", find, "BOTTOMLEFT", 0, -8)
     local sortSeg = W.Segmented(left, { { "name", "A–Z" }, { "ilvl", "iLvl" }, { "rank", "Rank" } }, function(k) sortBy = k; page.refresh() end, 30)
     sortSeg:SetPoint("TOPRIGHT", find, "BOTTOMRIGHT", 0, -8)
-    local cols = W.Columns(left, { { "Name", nil }, { "Lvl", 30, "CENTER" }, { "Spec", 78 }, { "iLvl", 36, "CENTER" }, { "Ench", 36, "CENTER" } })
+    local cols = W.Columns(left, { { "Name", nil }, { "Lvl", 30, "CENTER" }, { "Spec", 70 }, { "iLvl", 36, "CENTER" }, { "Ench", 36, "CENTER" } })
     cols:SetPoint("TOPLEFT", 0, -84); cols:SetPoint("TOPRIGHT", 0, -84)
     local list = W.List(left, 30, function(row)
         row.sel = W.Box(row, "raise", "border", 7); row.sel:Hide()
@@ -261,7 +348,7 @@ local function build(page)
     crest.ring = crest:CreateTexture(nil, "BORDER"); crest.ring:SetTexture(W.MEDIA .. "circle"); crest.ring:SetAllPoints()
     crest.inner = crest:CreateTexture(nil, "ARTWORK"); crest.inner:SetTexture(W.MEDIA .. "circle"); crest.inner:SetPoint("TOPLEFT", 3, -3); crest.inner:SetPoint("BOTTOMRIGHT", -3, 3)
     crest.inner:SetVertexColor(W.Color("deep"))
-    crest.icon = crest:CreateTexture(nil, "OVERLAY"); crest.icon:SetPoint("TOPLEFT", 9, -9); crest.icon:SetPoint("BOTTOMRIGHT", -9, 9)
+    crest.icon = crest:CreateTexture(nil, "OVERLAY"); crest.icon:SetPoint("TOPLEFT", 4, -4); crest.icon:SetPoint("BOTTOMRIGHT", -4, 4)
     local pname = W.Text(right, 22, "text", "head"); pname:SetPoint("TOPLEFT", crest, "TOPRIGHT", 12, -2)
     local pline = W.Text(right, 12, "sub"); pline:SetPoint("TOPLEFT", pname, "BOTTOMLEFT", 0, -5); pline:SetPoint("RIGHT", -210, 0)
     pline:SetWordWrap(false)
@@ -308,10 +395,47 @@ local function build(page)
     end
     local mid = CreateFrame("Frame", nil, gear)
     mid:SetPoint("TOPLEFT", 196, 0); mid:SetPoint("BOTTOMRIGHT", -196, 76)
-    local model = CreateFrame("PlayerModel", nil, mid)
+    local okM, model = pcall(CreateFrame, "DressUpModel", nil, mid)
+    if not okM or not model then model = CreateFrame("PlayerModel", nil, mid) end
     model:SetPoint("TOPLEFT", 0, 0); model:SetPoint("BOTTOMRIGHT", mid, "RIGHT", 0, -10)
     local modelNote = W.Text(mid, 10, "mute", "body", "CENTER"); modelNote:SetPoint("CENTER", model, "CENTER"); modelNote:SetWidth(170); modelNote:SetWordWrap(true)
-    modelNote:SetText("Their model shows when they're in your group and nearby.")
+    modelNote:SetText("No model yet: it shows once they share a profile with this version, or when they're in your group.")
+    -- the model: the player themselves when the game can show them (me, or a group member
+    -- nearby), otherwise put together from their race, sex and gear, as the dressing room does.
+    -- Only reloaded when something changed: reloading on every refresh makes it blink.
+    local modelKey
+    local function fit()
+        if model.SetCamDistanceScale and pcall(model.SetCamDistanceScale, model, 1.7) then return end
+        if model.SetModelScale then pcall(model.SetModelScale, model, 0.75) end
+    end
+    function showModel(m)
+        local p = m.p
+        local unit = CC.UnitFor(m.name)
+        if unit and unit ~= "player" and not (UnitIsVisible and UnitIsVisible(unit)) then unit = nil end
+        local key
+        if unit then key = "u:" .. unit .. ":" .. m.name
+        elseif p and p.ri and p.sx and model.SetCustomRace then key = "d:" .. m.name .. ":" .. (p.t or 0)
+        else return false end
+        if key == modelKey and model:IsShown() then return true end
+        if unit then
+            if not pcall(model.SetUnit, model, unit) then return false end
+        else
+            if not pcall(model.SetCustomRace, model, p.ri, p.sx - 2) then return false end
+            if model.Undress then pcall(model.Undress, model) end
+            if model.TryOn then
+                for slot, str in pairs(p.g or {}) do
+                    do
+                        local id = CC.ItemID(str)
+                        if id then pcall(model.TryOn, model, "item:" .. id) end
+                    end
+                end
+            end
+        end
+        pcall(model.SetFacing, model, 0.35)
+        fit()
+        modelKey = key
+        return true
+    end
     local chart = makeChart(mid)
     chart:SetPoint("TOPLEFT", mid, "LEFT", 0, -16); chart:SetPoint("BOTTOMRIGHT", 0, 0)
     -- the slot names need the room the side columns have
@@ -325,14 +449,17 @@ local function build(page)
 
     -- talents: the three trees side by side
     local tal = CreateFrame("Frame", nil, right)
-    tal:SetPoint("TOPLEFT", 16, -118); tal:SetPoint("BOTTOMRIGHT", -16, 12)
-    tal.trees = { makeTree(tal), makeTree(tal), makeTree(tal) }
-    tal:SetScript("OnSizeChanged", function(self)
-        local w = ((self:GetWidth() or 600) - 20) / 3
+    tal:SetPoint("TOPLEFT", 10, -118); tal:SetPoint("BOTTOMRIGHT", -10, 10)
+    tal.trees = { makeTree(tal), makeTree(tal), makeTree(tal), makeTree(tal) }
+    tal.count = 3
+    function tal.Layout(self)
+        local n = math.max(1, self.count or 3)
+        local w = ((self:GetWidth() or 600) - 8 * (n - 1)) / n
         for i, t in ipairs(self.trees) do
-            t:ClearAllPoints(); t:SetPoint("TOPLEFT", (i - 1) * (w + 10), 0); t:SetWidth(w); t:SetPoint("BOTTOM", 0, 0)
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT", (i - 1) * (w + 8), 0); t:SetWidth(w); t:SetPoint("BOTTOM", 0, 0)
         end
-    end)
+    end
+    tal:SetScript("OnSizeChanged", tal.Layout)
 
     -- profile: raid record, professions, resistances, attunements, notes
     local prof = CreateFrame("Frame", nil, right)
@@ -363,7 +490,7 @@ local function build(page)
         local r, g, b = CC.ClassColor(m.class)
         crest.ring:SetVertexColor(r or 0.6, g or 0.6, b or 0.6)
         local coords = m.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[m.class]
-        if coords then crest.icon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"); crest.icon:SetTexCoord(unpack(coords)); crest.icon:Show()
+        if coords then crest.icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles"); crest.icon:SetTexCoord(unpack(coords)); crest.icon:Show()
         else crest.icon:Hide() end
         pname:SetText(CC.Colored(m.name, m.class))
         local bits = {}
@@ -408,16 +535,16 @@ local function build(page)
                 for _, f in ipairs(gear.right) do fillSlot(f, f.slot, p.g[f.slot]) end
                 for _, f in ipairs(gear.weapons) do fillSlot(f, f.slot, p.g[f.slot]) end
                 -- the model: only for someone the game can show (me, or a group member nearby)
-                local unit = CC.UnitFor(m.name)
-                local visible = unit and (unit == "player" or (UnitIsVisible and UnitIsVisible(unit)))
-                if visible then model:SetUnit(unit); model:SetFacing(0.4); model:Show(); modelNote:Hide()
-                else model:Hide(); modelNote:Show() end
+                if showModel(m) then model:Show(); modelNote:Hide() else model:Hide(); modelNote:Show(); modelKey = nil end
                 chart:Set(RO.History(m.name))
             end
         elseif tab == "talents" then
             local spec, pts = RO.Spec(p)
             summary:SetText(spec and (spec .. W.Hex("mute") .. "  " .. pts .. "|r") or "")
-            for i, t in ipairs(tal.trees) do t:Set(hasTal and p.tl[i] or nil) end
+            local n = hasTal and math.min(#p.tl, 4) or 0
+            tal.count = n
+            tal:Layout()
+            for i, t in ipairs(tal.trees) do t:Set(i <= n and p.tl[i] or nil, m.class, i) end
         else
             summary:SetText("")
             local raid = {}
