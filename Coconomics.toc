@@ -36,6 +36,7 @@ Core\Weekly.lua
 Core\Invite.lua
 Core\Assign.lua
 Core\GearCheck.lua
+Core\Roster.lua
 Core\Discord.lua
 UI\Kit.lua
 UI\Main.lua
@@ -43,9 +44,7 @@ UI\SessionPage.lua
 UI\StandingsPage.lua
 UI\LedgerPage.lua
 UI\RaidsPage.lua
-UI\GroupsPage.lua
-UI\RaidNightDialog.lua
-UI\SignUpsPage.lua
+UI\RosterPage.lua
 UI\PlanPage.lua
 UI\StatsPage.lua
 UI\HistoryPage.lua
