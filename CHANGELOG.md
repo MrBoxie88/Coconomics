@@ -4,6 +4,7 @@
 
 - Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/coco plan <text>` opens it searching. Smaller, tighter loot cards
 - New Roster page: everyone in the guild with their level, rank, spec, item level and missing enchants. Pick someone to see their gear slot by slot (with enchants), their talents tree by tree, and their professions, resistances, attunements, attendance, items won and guild notes. Raiders with Coconomics share their profile when they log in and when their gear or talents change; anyone else in your group can be inspected. `/coco roster`
+- Roster character sheet: class crest, race and rank, item level and attendance up top; gear laid out like the character frame (icons with item level, names in their quality colour, enchant status) around the 3D model, an item level history chart, and the weapons underneath. Talents are drawn as the talent frame draws them: each tree's art, every talent's icon, taken ranks lit and the rest greyed out
 - Removed the Sign-ups and Groups pages
 - Smaller minimap button
 - Ready check: the consumables check shows in a popup (who has no flask or elixirs, who has no food, with "Tell the raid" and "Open raid check") instead of a line in chat. Drag it where you like; it closes by itself when everyone is ready

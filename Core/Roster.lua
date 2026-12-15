@@ -23,6 +23,24 @@ function RO.Data()
     d.roster = d.roster or {}
     return d.roster
 end
+-- item level over time, one point per snapshot that changed it (the last 30)
+function RO.History(name)
+    local d = CC.DB()
+    d.rosterHist = d.rosterHist or {}
+    return d.rosterHist[name] or {}
+end
+local function note(name, p)
+    local il, loading = RO.ItemLevel(p)
+    if not il or loading then return end
+    local d = CC.DB()
+    d.rosterHist = d.rosterHist or {}
+    local h = d.rosterHist[name] or {}
+    if h[#h] and h[#h].il == il then return end
+    h[#h + 1] = { t = p.t or time(), il = il }
+    while #h > 30 do table.remove(h, 1) end
+    d.rosterHist[name] = h
+end
+CC:On("ROSTER", function(name) local p = name and RO.Data()[name]; if p then note(name, p) end end)
 function RO.Get(name) return name and RO.Data()[name] end
 
 ------------------------------------------------------------------------
@@ -45,24 +63,37 @@ local function gearOf(unit)
     return g
 end
 
--- each talent tree: its name, points, and the talents taken ("Name r/m")
+-- each talent tree: its name, points, background, the talents taken ("Name r/m"), and the
+-- whole grid ("tier,column,rank,max,icon,name" per talent) to draw it like the talent frame
 local function talentsOf(inspect)
     local out = {}
     local tabs = GetNumTalentTabs and GetNumTalentTabs(inspect) or 0
     for tab = 1, math.min(tabs, 3) do
-        local name, _, points = GetTalentTabInfo(tab, inspect)
+        local name, _, points, bg = GetTalentTabInfo(tab, inspect)
         -- some clients put the points in another place: count them from the talents if needed
-        local taken, sum = {}, 0
+        local taken, grid, sum = {}, {}, 0
         local n = GetNumTalents and GetNumTalents(tab, inspect) or 0
         for i = 1, n do
-            local tname, _, tier, column, rank, maxRank = GetTalentInfo(tab, i, inspect)
-            if tname and rank and rank > 0 then
-                taken[#taken + 1] = ("%s %d/%d"):format(tname:gsub("[;|]", ""), rank, maxRank or rank)
-                sum = sum + rank
+            local tname, icon, tier, column, rank, maxRank = GetTalentInfo(tab, i, inspect)
+            if tname then
+                tname = tname:gsub("[;,|]", "")
+                rank, maxRank = rank or 0, maxRank or rank or 0
+                if rank > 0 then taken[#taken + 1] = ("%s %d/%d"):format(tname, rank, maxRank); sum = sum + rank end
+                if tier and column then grid[#grid + 1] = ("%d,%d,%d,%d,%s,%s"):format(tier, column, rank, maxRank, tostring(icon or ""):gsub("[;,]", ""), tname) end
             end
         end
         if type(points) ~= "number" then points = sum end
-        out[tab] = { n = name or ("Tree " .. tab), p = points, t = table.concat(taken, ";") }
+        out[tab] = { n = name or ("Tree " .. tab), p = points, t = table.concat(taken, ";"), g = table.concat(grid, ";"),
+            bg = type(bg) == "string" and bg:gsub("[^%w_]", "") or nil }
+    end
+    return out
+end
+-- a tree's grid: { {tier, col, rank, max, icon, name}, ... }
+function RO.Grid(tree)
+    local out = {}
+    for item in ((tree and tree.g) or ""):gmatch("[^;]+") do
+        local t, c, r, m, icon, name = item:match("^(%d+),(%d+),(%d+),(%d+),([^,]*),(.*)$")
+        if t then out[#out + 1] = { tier = tonumber(t), col = tonumber(c), rank = tonumber(r), max = tonumber(m), icon = tonumber(icon) or (icon ~= "" and icon or nil), name = name } end
     end
     return out
 end
@@ -84,7 +115,7 @@ end
 function RO.Mine()
     local GC = CC.GearCheck
     return {
-        v = CC.VERSION, lv = UnitLevel("player"), c = select(2, UnitClass("player")),
+        v = CC.VERSION, lv = UnitLevel("player"), c = select(2, UnitClass("player")), r = UnitRace and UnitRace("player") or nil,
         g = gearOf("player"), tl = talentsOf(false), pr = professions(),
         rs = GC and GC.MyResists() or nil, at = GC and GC.MyAttunements() or nil,
         t = time(), src = "addon",
@@ -139,6 +170,7 @@ end
 local function clean(d, who)
     if type(d) ~= "table" then return nil end
     local p = { v = type(d.v) == "string" and d.v:sub(1, 12) or nil, lv = tonumber(d.lv), c = type(d.c) == "string" and d.c:upper():sub(1, 12) or nil,
+        r = type(d.r) == "string" and d.r:sub(1, 24) or nil,
         t = time(), src = "addon", g = {}, tl = {}, pr = {} }
     if type(d.g) == "table" then
         for _, s in ipairs(RO.SLOTS) do
@@ -150,7 +182,8 @@ local function clean(d, who)
         for i = 1, 3 do
             local x = d.tl[i]
             if type(x) == "table" then
-                p.tl[i] = { n = type(x.n) == "string" and x.n:sub(1, 30) or ("Tree " .. i), p = tonumber(x.p) or 0, t = type(x.t) == "string" and x.t:sub(1, 900) or "" }
+                p.tl[i] = { n = type(x.n) == "string" and x.n:sub(1, 30) or ("Tree " .. i), p = tonumber(x.p) or 0, t = type(x.t) == "string" and x.t:sub(1, 900) or "",
+                    g = type(x.g) == "string" and x.g:sub(1, 4000) or nil, bg = type(x.bg) == "string" and x.bg:match("^[%w_]+$") and x.bg:sub(1, 40) or nil }
             end
         end
     end
@@ -232,7 +265,7 @@ ev:SetScript("OnEvent", function(_, event, guid)
             local had = RO.Data()[x.name] or {}
             local ok, tl = pcall(talentsOf, true)
             RO.Data()[x.name] = {
-                lv = UnitLevel(x.unit), c = select(2, UnitClass(x.unit)), g = gearOf(x.unit),
+                lv = UnitLevel(x.unit), c = select(2, UnitClass(x.unit)), r = UnitRace and UnitRace(x.unit) or had.r, g = gearOf(x.unit),
                 tl = (ok and tl and tl[1]) and tl or had.tl, pr = had.pr, rs = had.rs, at = had.at, v = had.v,
                 t = time(), src = "inspect",
             }
