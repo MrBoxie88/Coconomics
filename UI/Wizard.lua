@@ -168,7 +168,7 @@ local function build()
             end
             lines[#lines + 1] = "Raids start at " .. pick.start .. " · targets " .. pick.targets
             lines[#lines + 1] = ""
-            lines[#lines + 1] = W.Hex("dim") .. "Next: try a test session to see the loot window, and check the Roster for everyone's gear and talents.|r"
+            lines[#lines + 1] = W.Hex("dim") .. "Next: try a test session to see the loot window, and check the Roster for everyone's professions and attunements.|r"
             p5.sum:SetText(table.concat(lines, "\n"))
         end
     end
