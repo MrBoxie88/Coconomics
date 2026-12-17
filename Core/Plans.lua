@@ -479,34 +479,44 @@ local function cached()
     end
     return PL.cache
 end
--- only the raids open on WoW Forever right now; add a raid here when it opens
-PL.OPEN_RAIDS = { "Barrow Deeps", "Hyjal Summit", "Onyxia's Lair" }
-local function isOpen(name)
+-- only the raids open on WoW Forever right now; add a raid here when it opens. Each one is known by
+-- a word in its name, since the loot tables and the game don't always call it the same thing
+-- (FojjiCore says "Mount Hyjal", the game and Sign-ups say "Hyjal Summit").
+PL.OPEN_RAIDS = { { "Barrow Deeps", "barrow" }, { "Hyjal Summit", "hyjal" }, { "Onyxia's Lair", "onyxia" } }
+local function openKey(name)
     local n = (name or ""):lower()
-    if n == "" then return false end
+    if n == "" then return nil end
     for _, r in ipairs(PL.OPEN_RAIDS) do
-        local k = r:lower()
-        if n == k or n:find(k, 1, true) or k:find(n, 1, true) then return true end
+        if type(r) == "string" then r = { r, r:lower() } end
+        if n:find(r[2], 1, true) or n == r[1]:lower() then return r[2] end
     end
-    return false
+    return nil
 end
+local function isOpen(name) return openKey(name) ~= nil end
 PL.IsOpenRaid = isOpen
 local function listed()
     local c = cached()
     if not c.open then
-        local open, by = {}, {}
-        for _, x in ipairs(c.list) do if x.raid and isOpen(x.name) then open[#open + 1] = x; by[x.name] = x end end
+        local open, by, byKey = {}, {}, {}
+        for _, x in ipairs(c.list) do
+            local k = x.raid and openKey(x.name)
+            -- one per raid: the first table found (FojjiCore's own) wins
+            if k and not byKey[k] then open[#open + 1] = x; by[x.name] = x; byKey[k] = x end
+        end
         -- the loot tables name them differently: every raid rather than nothing
         if #open == 0 then for _, x in ipairs(c.list) do if x.raid then open[#open + 1] = x; by[x.name] = x end end end
-        c.open, c.openBy = open, by
+        c.open, c.openBy, c.openKey = open, by, byKey
     end
-    return c.open, c.openBy
+    return c.open, c.openBy, c.openKey
 end
 function PL.Instances() return (listed()) end
 function PL.Find(name)
     if not name then return nil end
-    local _, by = listed()
-    return by[name]
+    local _, by, byKey = listed()
+    if by[name] then return by[name] end
+    -- "Hyjal Summit" finds "Mount Hyjal"
+    local k = openKey(name)
+    return k and byKey[k] or nil
 end
 
 -- the next boss tonight: the first in the instance that has not died yet
