@@ -612,7 +612,7 @@ function W.CloseButton(parent)
     return b
 end
 
--- the Zugnomics badge (Media\logo.tga)
+-- the Zugnomics Z (Media\logo.tga)
 function W.Logo(parent, size)
     local t = parent:CreateTexture(nil, "ARTWORK")
     t:SetTexture(MEDIA .. "logo")
