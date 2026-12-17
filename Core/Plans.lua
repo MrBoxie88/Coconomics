@@ -479,10 +479,34 @@ local function cached()
     end
     return PL.cache
 end
-function PL.Instances() return cached().list end
+-- only the raids open on WoW Forever right now; add a raid here when it opens
+PL.OPEN_RAIDS = { "Barrow Deeps", "Hyjal Summit", "Onyxia's Lair" }
+local function isOpen(name)
+    local n = (name or ""):lower()
+    if n == "" then return false end
+    for _, r in ipairs(PL.OPEN_RAIDS) do
+        local k = r:lower()
+        if n == k or n:find(k, 1, true) or k:find(n, 1, true) then return true end
+    end
+    return false
+end
+PL.IsOpenRaid = isOpen
+local function listed()
+    local c = cached()
+    if not c.open then
+        local open, by = {}, {}
+        for _, x in ipairs(c.list) do if x.raid and isOpen(x.name) then open[#open + 1] = x; by[x.name] = x end end
+        -- the loot tables name them differently: every raid rather than nothing
+        if #open == 0 then for _, x in ipairs(c.list) do if x.raid then open[#open + 1] = x; by[x.name] = x end end end
+        c.open, c.openBy = open, by
+    end
+    return c.open, c.openBy
+end
+function PL.Instances() return (listed()) end
 function PL.Find(name)
     if not name then return nil end
-    return cached().byName[name]
+    local _, by = listed()
+    return by[name]
 end
 
 -- the next boss tonight: the first in the instance that has not died yet
@@ -540,7 +564,7 @@ learner:SetScript("OnEvent", function(_, event, a1, a2, _, _, a5)
     if event == "ENCOUNTER_END" then
         if a5 == 1 and type(a2) == "string" then
             local zone, kind = GetInstanceInfo()
-            if kind == "raid" or kind == "party" then lastKill = { zone = zone, boss = a2, t = time() } end
+            if kind == "raid" then lastKill = { zone = zone, boss = a2, t = time() } end
         end
     elseif event == "LOOT_OPENED" then
         if not lastKill or not GetNumLootItems then return end

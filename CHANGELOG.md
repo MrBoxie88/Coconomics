@@ -2,6 +2,8 @@
 
 ## 0.8.4
 
+- Loot plan shows only the raids open on WoW Forever: Barrow Deeps, Hyjal Summit and Onyxia's Lair (no dungeons or classic raids)
+- Boss kills are recorded automatically by every raider's Coconomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
 - Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/coco plan <text>` opens it searching. Smaller, tighter loot cards
 - New Roster page: everyone in the guild with their level, rank and attendance. Pick someone to see their raid record (attendance, items won, last item), professions, resistances, attunements and guild notes. Raiders with Coconomics share their profile when they log in. `/coco roster`
 - Removed the Sign-ups and Groups pages

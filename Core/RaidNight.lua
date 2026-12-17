@@ -124,13 +124,36 @@ RN.PointsFor = pointsFor
 
 local function benchShare(amount) return math.floor(amount * (RN.Settings().benchPct or 0) / 100 + 0.5) end
 
+-- Every boss kill is recorded, on every raider's Coconomics: it shows as down on the loot plan
+-- and in tonight's kills. Attendance and points are written by the points officer only.
 local lastKill = {}
-function RN.BossKill(boss, force)
-    if not (force or RN.IAmPointsOfficer()) then return end
-    if not L.CanEdit() then return end
-    -- the same boss twice inside a minute is one kill
-    if lastKill[boss] and time() - lastKill[boss] < 60 then return end
+function RN.RecordKill(boss, zone)
+    if not boss or boss == "" then return nil end
+    -- the same boss twice inside a minute is one kill (ENCOUNTER_END and BOSS_KILL both come)
+    if lastKill[boss] and time() - lastKill[boss] < 60 then return nil end
     lastKill[boss] = time()
+    local t = RN.Tonight()
+    local raid = L.RaidNames()
+    local k = { name = boss, zone = zone, t = time(), amt = 0, raid = #raid, bench = 0, benchAmt = 0 }
+    table.insert(t.bosses, k)
+    -- every kill, kept for a while
+    local d = CC.DB()
+    d.kills = d.kills or {}
+    table.insert(d.kills, { b = boss, z = zone, t = k.t, n = #raid })
+    while #d.kills > 500 do table.remove(d.kills, 1) end
+    CC:Fire("RAIDNIGHT")
+    return k
+end
+
+function RN.BossKill(boss, force, zone)
+    local k = RN.RecordKill(boss, zone)
+    if not k and not force then return end
+    if not (force or RN.IAmPointsOfficer()) then
+        if k then CC.Print(boss .. " killed: saved on tonight's raid.") end
+        return
+    end
+    if not L.CanEdit() then return end
+    if not k then k = { name = boss, zone = zone, t = time(), amt = 0 }; table.insert(RN.Tonight().bosses, k) end
     local raid, bench = L.RaidNames(), RN.BenchOnline()
     if #raid == 0 then return end
     local everyone = {}
@@ -144,8 +167,7 @@ function RN.BossKill(boss, force)
         local share = benchShare(amt)
         if #bench > 0 and share > 0 then L.Award(cur, bench, share, "Boss kill · bench", { b = boss }); benchPaid = share end
     end
-    local t = RN.Tonight()
-    table.insert(t.bosses, { name = boss, t = time(), amt = paid, cur = cur, raid = #raid, bench = #bench, benchAmt = benchPaid })
+    k.amt, k.cur, k.raid, k.bench, k.benchAmt = paid, cur, #raid, #bench, benchPaid
     CC.Print(("%s: %s"):format(boss, paid > 0 and (("+%d %s to %d raiders%s"):format(paid, L.CurrencyLabel(cur), #raid,
         benchPaid > 0 and (" and +" .. benchPaid .. " to " .. #bench .. " on the bench") or "")) or "attendance saved"))
     CC:Fire("RAIDNIGHT")
@@ -187,15 +209,23 @@ end
 ------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ENCOUNTER_END")
+pcall(ev.RegisterEvent, ev, "BOSS_KILL")   -- some clients send this one too (or instead)
 ev:RegisterEvent("CHAT_MSG_WHISPER")
+local function killed(name)
+    name = CC.Readable(name)
+    if type(name) ~= "string" or name == "" then return end
+    local zone, kind = GetInstanceInfo()
+    if kind ~= "raid" then return end   -- raids only
+    -- a moment later, so the raid roster has settled
+    C_Timer.After(2, function() RN.BossKill(name, nil, CC.Readable(zone)) end)
+end
 ev:SetScript("OnEvent", function(_, event, ...)
     if event == "ENCOUNTER_END" then
         local _, name, _, _, success = ...
-        name = CC.Readable(name)
-        if success == 1 and name then
-            -- a moment later, so the raid roster has settled
-            C_Timer.After(2, function() RN.BossKill(name) end)
-        end
+        if success == 1 or success == true then killed(name) end
+    elseif event == "BOSS_KILL" then
+        local _, name = ...
+        killed(name)
     elseif event == "CHAT_MSG_WHISPER" then
         local msg, sender = ...
         msg, sender = CC.Readable(msg), CC.Short(CC.Readable(sender))
