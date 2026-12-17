@@ -160,3 +160,147 @@ function RO.Record(name)
     if L.Attendance then pct, there, total = L.Attendance(name, 30) end
     return { won30 = won, last = last, att = pct, there = there, total = total }
 end
+
+-- /zug dump: what this client gives an addon for gear and talents, read from your own character,
+-- so the roster's character sheet and talents are built on what really works here.
+local function v(x)
+    local t = type(x)
+    if t == "string" then return '"' .. x:gsub("|", "||"):sub(1, 60) .. '"' end
+    if t == "table" then
+        local n = 0
+        for _ in pairs(x) do n = n + 1 end
+        return "{" .. n .. "}"
+    end
+    return tostring(x)
+end
+local function vals(...)
+    local out = {}
+    for i = 1, select("#", ...) do out[#out + 1] = v((select(i, ...))) end
+    return table.concat(out, ", ")
+end
+local function has(path)
+    local cur = _G
+    for part in path:gmatch("[^%.]+") do
+        if type(cur) ~= "table" then return false end
+        cur = cur[part]
+    end
+    return type(cur) == "function"
+end
+
+local function dumpInto(L)
+    local function add(s) L[#L + 1] = s end
+    local ver, build, _, iface
+    if GetBuildInfo then ver, build, _, iface = GetBuildInfo() end
+    add(("Zugnomics %s · client %s (%s) · interface %s · %s %s"):format(CC.VERSION or "?", tostring(ver), tostring(build), tostring(iface),
+        UnitClassBase and select(1, UnitClassBase("player")) or select(2, UnitClass("player")), tostring(UnitLevel("player"))))
+
+    -- gear
+    add("== GEAR ==")
+    local n, sum, cnt = 0, 0, 0
+    for slot = 1, 19 do
+        local ok, link = pcall(GetInventoryItemLink, "player", slot)
+        if ok and link then
+            n = n + 1
+            local ilvl
+            if C_Item and C_Item.GetDetailedItemLevelInfo then local ok2, x = pcall(C_Item.GetDetailedItemLevelInfo, link); if ok2 then ilvl = x end end
+            local icon = GetInventoryItemTexture and GetInventoryItemTexture("player", slot)
+            if slot ~= 4 and slot ~= 19 and tonumber(ilvl) then sum = sum + ilvl; cnt = cnt + 1 end
+            local ench = link:match("item:%d+:(%d*)")
+            add(("  %d: %s ilvl=%s icon=%s ench=%s"):format(slot, (link:match("%[(.-)%]") or "?"), v(ilvl), v(icon), v(ench)))
+        end
+    end
+    add(("  %d slots worn · own average %s · GetAverageItemLevel=%s"):format(n, cnt > 0 and string.format("%.1f", sum / cnt) or "-",
+        GetAverageItemLevel and vals(pcall(GetAverageItemLevel)) or "missing"))
+    add("  inspect: NotifyInspect=" .. tostring(has("NotifyInspect")) .. " CanInspect=" .. tostring(has("CanInspect")) ..
+        " GenerateInspectImportString=" .. tostring(has("C_Traits.GenerateInspectImportString")))
+    local okM, model = pcall(CreateFrame, "DressUpModel")
+    add("  DressUpModel=" .. tostring(okM and model ~= nil) .. (okM and model and (" SetUnit=" .. tostring(type(model.SetUnit) == "function") .. " TryOn=" .. tostring(type(model.TryOn) == "function")) or ""))
+    if okM and model then model:Hide() end
+
+    -- the old talent API
+    add("== TALENTS (old API) ==")
+    add("  GetNumTalentTabs=" .. (GetNumTalentTabs and vals(pcall(GetNumTalentTabs)) or "missing"))
+    for tab = 1, 3 do
+        if GetTalentTabInfo then add(("  GetTalentTabInfo(%d) = %s"):format(tab, vals(pcall(GetTalentTabInfo, tab)))) end
+    end
+    if GetNumTalents then add("  GetNumTalents(1)=" .. vals(pcall(GetNumTalents, 1))) end
+    if GetTalentInfo then add("  GetTalentInfo(1,1) = " .. vals(pcall(GetTalentInfo, 1, 1))) end
+
+    -- the trait system
+    add("== TALENTS (C_Traits) ==")
+    local CT, TR = C_ClassTalents, C_Traits
+    add("  C_ClassTalents=" .. tostring(CT ~= nil) .. " C_Traits=" .. tostring(TR ~= nil))
+    if PlayerUtil and PlayerUtil.GetCurrentSpecID then add("  specID=" .. vals(pcall(PlayerUtil.GetCurrentSpecID))) end
+    local cfg
+    if CT and CT.GetActiveConfigID then local ok, c = pcall(CT.GetActiveConfigID); cfg = ok and c or nil; add("  active config=" .. v(cfg)) end
+    if cfg and TR then
+        if TR.GenerateImportString then local ok, s = pcall(TR.GenerateImportString, cfg); add("  import string length=" .. (ok and type(s) == "string" and #s or v(s))) end
+        local ok, info = pcall(TR.GetConfigInfo, cfg)
+        local tree = ok and type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+        add("  treeIDs=" .. (ok and type(info) == "table" and type(info.treeIDs) == "table" and table.concat(info.treeIDs, ",") or v(info)))
+        if tree then
+            local okN, ids = pcall(TR.GetTreeNodes, tree)
+            ids = okN and type(ids) == "table" and ids or {}
+            local vis, bought, pts = 0, 0, 0
+            local xs, ys, subs = {}, {}, {}
+            local minX, maxX, minY, maxY
+            local sample = {}
+            for _, id in ipairs(ids) do
+                local okI, nd = pcall(TR.GetNodeInfo, cfg, id)
+                if okI and type(nd) == "table" and nd.isVisible ~= false and nd.posX then
+                    vis = vis + 1
+                    local x, y = tonumber(nd.posX), tonumber(nd.posY)
+                    xs[x] = true; ys[y] = true
+                    minX, maxX = math.min(minX or x, x), math.max(maxX or x, x)
+                    minY, maxY = math.min(minY or y, y), math.max(maxY or y, y)
+                    if nd.subTreeID then subs[nd.subTreeID] = (subs[nd.subTreeID] or 0) + 1 end
+                    local r = tonumber(nd.ranksPurchased) or 0
+                    if r > 0 then
+                        bought = bought + 1; pts = pts + r
+                        if #sample < 6 then
+                            local entry = (type(nd.activeEntry) == "table" and nd.activeEntry.entryID) or (nd.entryIDs and nd.entryIDs[1])
+                            local spell
+                            if entry then
+                                local okE, e = pcall(TR.GetEntryInfo, cfg, entry)
+                                if okE and type(e) == "table" and e.definitionID then
+                                    local okD, d = pcall(TR.GetDefinitionInfo, e.definitionID)
+                                    if okD and type(d) == "table" then spell = d.spellID or d.overriddenSpellID end
+                                end
+                            end
+                            local sname = spell and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spell)
+                            sample[#sample + 1] = ("    node %s x=%s y=%s rank %s/%s current=%s spell=%s %s type=%s sub=%s edges=%s"):format(
+                                v(id), v(nd.posX), v(nd.posY), v(nd.ranksPurchased), v(nd.maxRanks), v(nd.currentRank), v(spell), v(sname),
+                                v(nd.type), v(nd.subTreeID), v(nd.visibleEdges))
+                        end
+                    end
+                end
+            end
+            local function count(t) local c = 0 for _ in pairs(t) do c = c + 1 end return c end
+            add(("  nodes=%d visible=%d bought=%d points=%d"):format(#ids, vis, bought, pts))
+            add(("  x %s..%s (%d columns) · y %s..%s (%d rows)"):format(v(minX), v(maxX), count(xs), v(minY), v(maxY), count(ys)))
+            local sl = {}
+            for sid, c in pairs(subs) do
+                local name
+                if TR.GetSubTreeInfo then local okS, si = pcall(TR.GetSubTreeInfo, cfg, sid); name = okS and type(si) == "table" and si.name end
+                sl[#sl + 1] = sid .. "=" .. c .. (name and (" " .. v(name)) or "")
+            end
+            add("  subtrees: " .. (#sl > 0 and table.concat(sl, " · ") or "none"))
+            local xl = {}
+            for x in pairs(xs) do xl[#xl + 1] = x end
+            table.sort(xl)
+            add("  column x: " .. table.concat(xl, ","):sub(1, 200))
+            for _, s in ipairs(sample) do add(s) end
+        end
+    end
+    add("== GUILD ==")
+    add("  GetGuildRosterInfo(1) = " .. (GetGuildRosterInfo and vals(pcall(GetGuildRosterInfo, 1)) or "missing"))
+    add("  CanEditPublicNote=" .. (C_GuildInfo and C_GuildInfo.CanEditPublicNote and vals(pcall(C_GuildInfo.CanEditPublicNote)) or (CanEditPublicNote and vals(pcall(CanEditPublicNote)) or "missing")) ..
+        " CanEditOfficerNote=" .. (C_GuildInfo and C_GuildInfo.CanEditOfficerNote and vals(pcall(C_GuildInfo.CanEditOfficerNote)) or (CanEditOfficerNote and vals(pcall(CanEditOfficerNote)) or "missing")))
+end
+
+function CC.Dump()
+    local L = {}
+    local ok, err = pcall(dumpInto, L)
+    if not ok then L[#L + 1] = "!! stopped: " .. tostring(err) end
+    CC.W.CopyBox("Zugnomics dump", table.concat(L, "\n"), "Ctrl+A, Ctrl+C, then paste it to Claude.")
+end
