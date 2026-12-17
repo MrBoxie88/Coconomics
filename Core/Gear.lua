@@ -19,8 +19,9 @@ function CC.ItemInfo(link)
     if not link or not getInfo then return nil end
     local name, _, quality, ilvl, _, _, _, _, equipLoc, icon = getInfo(link)
     if not name then return nil end
-    if GetDetailedItemLevelInfo then
-        local ok, eff = pcall(GetDetailedItemLevelInfo, link)
+    local detailed = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+    if detailed then
+        local ok, eff = pcall(detailed, link)
         if ok and eff and eff > 0 then ilvl = eff end
     end
     return name, quality, ilvl or 0, equipLoc or "", icon

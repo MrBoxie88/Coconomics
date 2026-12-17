@@ -47,7 +47,22 @@ for _, p in ipairs({ "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "H
     "Tailoring", "Jewelcrafting", "Inscription", "Cooking", "First Aid", "Fishing" }) do PROF[p] = true end
 local function professions()
     local out = {}
-    if not GetNumSkillLines then return out end
+    -- WoW Forever has no skills list (GetNumSkillLines is gone): GetProfessions gives the indexes
+    if GetProfessions and GetProfessionInfo then
+        local ok, a, b, c, d, e, f = pcall(GetProfessions)
+        if ok then
+            local list = { a, b, c, d, e, f }
+            for i = 1, 6 do
+                local idx = list[i]
+                if idx then
+                    local okI, name, _, rank, max = pcall(GetProfessionInfo, idx)
+                    if okI and type(name) == "string" then out[#out + 1] = ("%s %d/%d"):format(name, rank or 0, max or 0) end
+                end
+            end
+        end
+        if #out > 0 then return out end
+    end
+    if not (GetNumSkillLines and GetSkillLineInfo) then return out end
     for i = 1, GetNumSkillLines() do
         local name, header, _, rank, _, _, max = GetSkillLineInfo(i)
         if name and not header and PROF[name] then out[#out + 1] = ("%s %d/%d"):format(name, rank or 0, max or 0) end
