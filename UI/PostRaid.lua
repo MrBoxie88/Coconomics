@@ -32,7 +32,7 @@ local function setSize(n)
 end
 
 local function build()
-    local f = W.Window("ZugnomicsPostRaid", 560, 716)
+    local f = W.Window("ZugnomicsPostRaid", 560, 770)
     f:SetFrameStrata("DIALOG")
     frame = f
     f:DragBy(f)
@@ -104,20 +104,20 @@ local function build()
     f.inv:SetPoint("TOPLEFT", cap6, "BOTTOMLEFT", 0, -8)
 
     local cap5 = W.Text(f, 10, "dim", "bold"); cap5:SetPoint("TOPLEFT", 24, -502); cap5:SetText("SIZE")
-    f.size = W.Segmented(f, { { "10", "10" }, { "20", "20" }, { "40", "40" } }, function(k) setSize(tonumber(k)); paint() end, 32)
+    f.size = W.Segmented(f, { { "10", "10-man" }, { "20", "20-man" }, { "40", "40-man" } }, function(k) setSize(tonumber(k)); paint() end, 32)
     f.size:SetPoint("TOPLEFT", cap5, "BOTTOMLEFT", 0, -8)
 
-    local cap4 = W.Text(f, 10, "dim", "bold"); cap4:SetPoint("TOPLEFT", 150, -502); cap4:SetText("ROLES IT NEEDS")
+    local cap4 = W.Text(f, 10, "dim", "bold"); cap4:SetPoint("TOPLEFT", 24, -568); cap4:SetText("ROLES IT NEEDS")
     local function role(v, k) state.tg[k] = v; paint() end
     f.tank = W.Stepper(f, 0, 10, 1, function(v) role(v, "tank") end, function(v) return v .. " tanks" end)
-    f.tank:SetPoint("TOPLEFT", cap4, "BOTTOMLEFT", 0, -8); f.tank:SetWidth(120)
-    f.heal = W.Stepper(f, 0, 15, 1, function(v) role(v, "healer") end, function(v) return v .. " heals" end)
-    f.heal:SetPoint("LEFT", f.tank, "RIGHT", 6, 0); f.heal:SetWidth(120)
+    f.tank:SetPoint("TOPLEFT", cap4, "BOTTOMLEFT", 0, -8); f.tank:SetWidth(164)
+    f.heal = W.Stepper(f, 0, 15, 1, function(v) role(v, "healer") end, function(v) return v .. " healers" end)
+    f.heal:SetPoint("LEFT", f.tank, "RIGHT", 10, 0); f.heal:SetWidth(164)
     f.dps = W.Stepper(f, 0, 40, 1, function(v) role(v, "dps") end, function(v) return v .. " DPS" end)
-    f.dps:SetPoint("LEFT", f.heal, "RIGHT", 6, 0); f.dps:SetWidth(120)
+    f.dps:SetPoint("LEFT", f.heal, "RIGHT", 10, 0); f.dps:SetWidth(164)
     f.total = W.Text(f, 11, "dim"); f.total:SetPoint("TOPLEFT", f.tank, "BOTTOMLEFT", 0, -6)
 
-    local cap7 = W.Text(f, 10, "dim", "bold"); cap7:SetPoint("TOPLEFT", 24, -588); cap7:SetText("NOTE")
+    local cap7 = W.Text(f, 10, "dim", "bold"); cap7:SetPoint("TOPLEFT", 24, -654); cap7:SetText("NOTE")
     f.note = W.Input(f, 512, "Fire resist gear, bring flasks", function(t) state.note = t end, function(t) state.note = t end)
     f.note:SetPoint("TOPLEFT", cap7, "BOTTOMLEFT", 0, -8)
 

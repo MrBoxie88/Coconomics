@@ -9,6 +9,7 @@ local SU = CC.SignUps
 local view = {}            -- { y, m } the month shown
 local selDay, selId        -- { y, m, d } and the raid picked on it
 local refresh
+local dayClick
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 local WEEK = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
@@ -255,6 +256,7 @@ CC:On("ITEMS", function() if picker and picker:IsShown() then fillPicker() end e
 local function build(page)
     local head = CC.PageHeader(page, "Sign-ups", "Raids on the calendar, and who's coming")
     local post = head:AddRight(W.Button(page, "Post raid", 130, 36, "primary", "plus"))
+    W.Tip(post, "Post raid", "Or right-click a day on the calendar.")
     post:SetScript("OnClick", function()
         local d = selDay and (dayStart(selDay[1], selDay[2], selDay[3]) >= dayStart(todayParts())) and selDay or nil
         CC.OpenPostRaid(nil, d, function(e) local t = date("*t", e.t); selDay, selId = { t.year, t.month, t.day }, e.id; refresh() end)
@@ -290,6 +292,19 @@ local function build(page)
     local heads, cells = {}, {}
     for k, wd in ipairs(WEEK) do heads[k] = W.Text(cal, 10, "dim", "bold", "CENTER"); heads[k]:SetText(wd:upper()) end
 
+    -- left-click picks the day (or the raid); an officer right-clicks a day to post a raid on it
+    function dayClick(cell, id, button)
+        if not cell.d then return end
+        selDay, selId = { cell.y, cell.m, cell.d }, id
+        if button == "RightButton" then
+            if L.CanEdit() and dayStart(cell.y, cell.m, cell.d) >= dayStart(todayParts()) then
+                CC.OpenPostRaid(nil, { cell.y, cell.m, cell.d }, function(e) selId = e.id; refresh() end)
+            elseif L.CanEdit() then
+                CC.Print("That day has passed.")
+            end
+        end
+        refresh()
+    end
     local function band(cell, k)
         local b = cell.bands[k]
         if b then return b end
@@ -297,11 +312,8 @@ local function build(page)
         b.box = W.Box(b, "raise", "border", 5)
         b.t = W.Text(b, 11, "text", "bold"); b.t:SetPoint("TOPLEFT", 5, -3); b.t:SetPoint("RIGHT", -4, 0); b.t:SetWordWrap(false)
         b.s = W.Text(b, 10, "sub"); b.s:SetPoint("TOPLEFT", b.t, "BOTTOMLEFT", 0, -1); b.s:SetPoint("RIGHT", -4, 0); b.s:SetWordWrap(false)
-        b:SetScript("OnClick", function(self)
-            selDay = { cell.y, cell.m, cell.d }
-            selId = self.id
-            refresh()
-        end)
+        if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        b:SetScript("OnClick", function(self, button) dayClick(cell, self.id, button) end)
         b:SetScript("OnEnter", function(self) if self.id then self.box:SetBorder("text", 1) end end)
         b:SetScript("OnLeave", function(self) if self.id then self.box:SetBorder(self.id == selId and "text" or self.color, self.alpha or 1) end end)
         cell.bands[k] = b
@@ -313,16 +325,8 @@ local function build(page)
         c.box = W.Box(c, "shell", "line", 7)
         c.num = W.Text(c, 11, "dim", "bold"); c.num:SetPoint("TOPLEFT", 6, -4)
         c.bands = {}
-        c:SetScript("OnClick", function(self)
-            if not self.d then return end
-            selDay = { self.y, self.m, self.d }
-            selId = nil
-            -- an officer clicking an empty day that hasn't passed: post a raid on it
-            if #SU.OnDay(self.y, self.m, self.d) == 0 and L.CanEdit() and dayStart(self.y, self.m, self.d) >= dayStart(todayParts()) then
-                CC.OpenPostRaid(nil, { self.y, self.m, self.d }, function(e) selId = e.id; refresh() end)
-            end
-            refresh()
-        end)
+        if c.RegisterForClicks then c:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        c:SetScript("OnClick", function(self, button) dayClick(self, nil, button) end)
         cells[i] = c
     end
 
@@ -552,7 +556,7 @@ local function build(page)
         if not e then e = raids[1]; selId = e and e.id end
         if not e then
             local ds = dayStart(selDay[1], selDay[2], selDay[3])
-            P.empty:SetText(date("%A, %B %d", ds) .. "\n\n" .. (L.CanEdit() and ds >= dayStart(todayParts()) and "No raid this day. Click the day again, or Post raid, to put one on it." or "No raid this day."))
+            P.empty:SetText(date("%A, %B %d", ds) .. "\n\n" .. (L.CanEdit() and ds >= dayStart(todayParts()) and "No raid this day. Right-click the day, or use Post raid, to put one on it." or "No raid this day."))
             P.empty:Show()
             return
         end
