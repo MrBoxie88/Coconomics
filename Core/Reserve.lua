@@ -332,6 +332,9 @@ ev:RegisterEvent("CHAT_MSG_WHISPER")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 local inGroup = false
 ev:SetScript("OnEvent", function(_, event, msg, sender)
+    -- chat can arrive as secret values (in combat, when you die): addons can't read those
+    msg, sender = CC.Readable(msg), CC.Readable(sender)
+    if event ~= "GROUP_ROSTER_UPDATE" and not msg then return end
     if event == "CHAT_MSG_SYSTEM" then
         local name, roll, lo, hi = (msg or ""):match(ROLL_PAT)
         if name then SR.OnRoll(name, tonumber(roll), tonumber(lo), tonumber(hi)) end

@@ -644,6 +644,7 @@ learner:SetScript("OnEvent", function(_, event, a1, a2, _, _, a5)
             if link and goodLink(link) then learnNow(link) end
         end
     elseif event == "CHAT_MSG_LOOT" then
+        a1 = CC.Readable(a1)
         if not lastKill or type(a1) ~= "string" then return end
         -- loot handed out after a kill: epics only, so trash greens and blues stay out
         for link in a1:gmatch("|c%x+|Hitem:[^|]+|h[^|]*|h|r") do

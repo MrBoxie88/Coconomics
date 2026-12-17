@@ -227,6 +227,8 @@ f:SetScript("OnEvent", function(_, event, ...)
         end
         CC:Fire("LOGIN")
     elseif not CC.dormant then
+        local prefix, text, channel, sender = ...
+        if not (CC.Readable(prefix) and CC.Readable(text) and CC.Readable(sender)) then return end
         receive(...)
     end
 end)

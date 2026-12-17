@@ -33,7 +33,9 @@ ev:SetScript("OnEvent", function(_, event, msg, sender)
         end
         return
     end
-    -- "inv" whispers
+    -- "inv" whispers (chat can be secret in combat: those can't be read)
+    msg, sender = CC.Readable(msg), CC.Readable(sender)
+    if not (msg and sender) then return end
     local d = CC.DB()
     if d.autoInvite == false then return end
     local word = CC.Trim((msg or ""):lower())

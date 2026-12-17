@@ -269,18 +269,24 @@ end)
 ------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("CHAT_MSG_WHISPER")
-ev:SetScript("OnEvent", function(_, _, msg, sender) WH.Handle(msg, sender) end)
+ev:SetScript("OnEvent", function(_, _, msg, sender)
+    msg, sender = CC.Readable(msg), CC.Readable(sender)
+    if msg and sender then WH.Handle(msg, sender) end
+end)
 
 if ChatFrame_AddMessageEventFilter then
     -- commands I answer, and my own replies, stay out of the chat window
     ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER", function(_, _, msg, sender)
+        msg, sender = CC.Readable(msg), CC.Readable(sender)
+        if not (msg and sender) then return false end
         if CC.DB().hideWhispers == false or CC.DB().whisperCommands == false then return false end
         local cmd = WH.Parse(msg)
         if wanted(cmd) and mine(cmd) and CC.Short(sender) ~= CC.Me() then return true end
         return false
     end)
     ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER_INFORM", function(_, _, msg)
-        if CC.DB().hideWhispers == false then return false end
+        msg = CC.Readable(msg)
+        if not msg or CC.DB().hideWhispers == false then return false end
         return type(msg) == "string" and msg:sub(1, #PREFIX) == PREFIX
     end)
 end
