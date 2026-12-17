@@ -77,7 +77,7 @@ end
 
 local function build()
     local d = CC.DB()
-    local f = W.Window("CoconomicsFrame", 1280, 740)
+    local f = W.Window("ZugnomicsFrame", 1280, 740)
     frame = f
 
     -- sidebar
@@ -92,7 +92,7 @@ local function build()
     logo:SetPoint("TOPLEFT", 18, -18)
     local name = W.Text(side, 18, "text", "head")
     name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -3)
-    name:SetText("Coconomics")
+    name:SetText("Zugnomics")
     local tag = W.Text(side, 9, "lagoon", "bold")
     tag:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 1, -4)
     tag:SetText("L O O T   E C O N O M Y")

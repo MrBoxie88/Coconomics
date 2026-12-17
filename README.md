@@ -1,12 +1,12 @@
-# Coconomics
+# Zugnomics
 
 **Loot economy for WoW Forever raids.** Loot council, DKP, EP/GP and soft reserves in one addon, with a points ledger that syncs across your officers, raid-night tools, sign-ups and a loot plan for every boss.
 
-Type `/coco` in game to open it.
+Type `/zug` in game to open it.
 
 ## Loot systems
 
-Your guild's officers pick one in Settings, and everyone in the guild with Coconomics follows it. Pages a system doesn't use are hidden.
+Your guild's officers pick one in Settings, and everyone in the guild with Zugnomics follows it. Pages a system doesn't use are hidden.
 
 | System | How loot is decided |
 |---|---|
@@ -25,14 +25,14 @@ Your guild's officers pick one in Settings, and everyone in the guild with Cocon
 - **Sign-ups**: officers post raid nights and the guild answers
 - **Loot plan**: tonight's bosses in kill order, with priorities, wishlists, reserves and prices for every item. That's My BiS and softres.it imports. Boss loot is learned in game and shared across the guild
 - **My stats**: your points, standing, attendance, items won and wishlist
-- **Raid check**: flasks, elixirs and food, gear (enchants, resistances, attunements), and who runs which Coconomics version
+- **Raid check**: flasks, elixirs and food, gear (enchants, resistances, attunements), and who runs which Zugnomics version
 - **Night report**: bosses, loot, points and attendance as Markdown for Discord
 - **Whisper commands** for raiders without the addon
 - **Update notice**: tells you when a guildmate runs a newer version
 
 ## Raid-Helper
 
-Using Raid-Helper for sign-ups in Discord? The **Coconomics bot** in [`companion`](companion) is a Discord bot that runs on an officer's PC: it keeps Raid-Helper events and Coconomics raid nights in sync both ways, and posts the night report. See its README for setup.
+Using Raid-Helper for sign-ups in Discord? The **Zugnomics bot** in [`companion`](companion) is a Discord bot that runs on an officer's PC: it keeps Raid-Helper events and Zugnomics raid nights in sync both ways, and posts the night report. See its README for setup.
 
 ## Whisper commands (no addon needed)
 
@@ -50,11 +50,11 @@ Whisper any officer: `dkp` (your points), `signup coming` (or late, tentative, b
 
 ## Slash commands
 
-`/coco` opens the window. Also: `test`, `history`, `settings`, `sync`, `import`, `backup`, `check`, `version`, `update`, `report`, `signups`, `plan`, `me`, `sr [item]`, `wish [item]`, `trade`, `whoami`, `testsystem [system]`, `minimap`.
+`/zug` opens the window. Also: `test`, `history`, `settings`, `sync`, `import`, `backup`, `check`, `version`, `update`, `report`, `signups`, `plan`, `me`, `sr [item]`, `wish [item]`, `trade`, `whoami`, `testsystem [system]`, `minimap`.
 
 ## Install
 
-Through the CurseForge app, or download the zip from [Releases](https://github.com/MrBoxie88/Coconomics/releases) and put the `Coconomics` folder in `World of Warcraft\_forever_\Interface\AddOns`.
+Through the CurseForge app, or download the zip from [Releases](https://github.com/MrBoxie88/coconomics/releases) and put the `Zugnomics` folder in `World of Warcraft\_forever_\Interface\AddOns`.
 
 Works with FojjiCore when it's installed (BiS lists, loot tables, attendance), but doesn't need it.
 

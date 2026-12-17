@@ -744,7 +744,7 @@ handlers.RS = function(d, who)
     CC:Fire("UPDATE")
 end
 
--- an answer the session owner took by whisper, for a player without Coconomics
+-- an answer the session owner took by whisper, for a player without Zugnomics
 handlers.RX = function(d, who)
     local s = CC.session
     if not (s and d.id == s.id and who == s.owner and type(d.w) == "string" and type(d.a) == "table") then return end

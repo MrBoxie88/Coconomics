@@ -56,7 +56,7 @@ end
 local function can() return CC.CanLead() or L.CanEdit() end
 AS.Can = can
 
--- raid chat (the first line as a raid warning), and the addon message for Coconomics users
+-- raid chat (the first line as a raid warning), and the addon message for Zugnomics users
 function AS.Post(boss)
     if not can() then CC.Print("Only the raid leader, an assistant or an officer can post assignments."); return end
     local ch = CC.GroupChannel()
@@ -83,12 +83,12 @@ function AS.WhisperJobs(boss)
     local k = 0
     for n, jobs in pairs(per) do
         k = k + 1
-        C_Timer.After(k * 0.3, function() pcall(SendChatMessage, ("[Coconomics] %s: %s"):format(boss, table.concat(jobs, ", ")), "WHISPER", nil, n) end)
+        C_Timer.After(k * 0.3, function() pcall(SendChatMessage, ("[Zugnomics] %s: %s"):format(boss, table.concat(jobs, ", ")), "WHISPER", nil, n) end)
     end
     CC.Print(("Whispered %d player%s their jobs for %s."):format(k, k == 1 and "" or "s", boss))
 end
 
--- raiders with Coconomics: a line in chat with their own jobs
+-- raiders with Zugnomics: a line in chat with their own jobs
 CC:On("COMM", function(kind, d, who)
     if kind ~= "AN" or type(d.b) ~= "string" or type(d.t) ~= "string" then return end
     if not (CC.CanLead(who) or L.IsOfficer(who)) then return end

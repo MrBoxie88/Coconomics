@@ -132,7 +132,7 @@ local function build(page)
     P.btnAnnounce:SetScript("OnClick", function() CC:Reannounce() end)
     P.btnAdd = head:AddRight(W.Button(page, "Add item", 100, 36, "ghost", "plus"))
     P.btnAdd:SetScript("OnClick", function()
-        if not addFromCursor() then CC.Print("Pick up an item, then click Add item - or drop it on the item list. /coco add [item] works too.") end
+        if not addFromCursor() then CC.Print("Pick up an item, then click Add item - or drop it on the item list. /zug add [item] works too.") end
     end)
     P.btnAdd:SetScript("OnReceiveDrag", addFromCursor)
     P.sysPill = head:AddRight(W.Pill(page, 11), 14)

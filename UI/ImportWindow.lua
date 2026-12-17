@@ -15,7 +15,7 @@ local HELP = {
     notes = "Reads every guild member's officer note in EP,GP form, as EPGP and CEPGP keep them.",
     monolith = "Reads MonolithDKP's saved balances. MonolithDKP has to be enabled for this.",
     rc = "Brings RCLootCouncil's award history into Loot history. RCLootCouncil has to be enabled for this.",
-    backup = "Paste a Coconomics backup to restore the ledger, or copy one to keep somewhere safe.",
+    backup = "Paste a Zugnomics backup to restore the ledger, or copy one to keep somewhere safe.",
 }
 
 local refresh
@@ -39,7 +39,7 @@ local function read()
 end
 
 local function build()
-    local f = W.Window("CoconomicsImport", 700, 600)
+    local f = W.Window("ZugnomicsImport", 700, 600)
     frame = f
     f:SetFrameStrata("DIALOG")
     f:DragBy(f)
@@ -94,7 +94,7 @@ local function build()
     end)
     f.copy = W.Button(f, "Copy a backup", 130, 32, "ghost")
     f.copy:SetPoint("RIGHT", f.read, "LEFT", -8, 0)
-    f.copy:SetScript("OnClick", function() W.CopyBox("Coconomics backup · " .. L.Count() .. " entries", I.Backup()) end)
+    f.copy:SetScript("OnClick", function() W.CopyBox("Zugnomics backup · " .. L.Count() .. " entries", I.Backup()) end)
 
     -- preview table
     f.cols = W.Columns(f, { { "Player", nil }, { "Now", 110, "RIGHT" }, { "Change", 110, "RIGHT" }, { "After import", 120, "RIGHT" } })

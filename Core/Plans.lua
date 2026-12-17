@@ -322,7 +322,7 @@ end
 --   1. WoW Forever's own raids (FojjiCore's Dungeon Journal: Onyxia, Barrow Deeps, Hyjal...)
 --   2. the classic raids from FojjiCore's Codex, without the items WoW Forever doesn't have
 --   3. dungeons
--- Every table is topped up with loot seen dropping in game, by anyone in the guild with Coconomics.
+-- Every table is topped up with loot seen dropping in game, by anyone in the guild with Zugnomics.
 -- Built once and cached; it is rebuilt only when something new is learned.
 ------------------------------------------------------------------------
 local function learned()

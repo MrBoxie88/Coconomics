@@ -2,7 +2,7 @@ local _, CC = ...
 local L = CC.Ledger
 
 -- Gear check: missing enchants, resistances and raid attunements for everyone in the raid.
--- Raiders with Coconomics report their own (exact); everyone else is inspected for enchants when in range.
+-- Raiders with Zugnomics report their own (exact); everyone else is inspected for enchants when in range.
 local GC = {}
 CC.GearCheck = GC
 GC.rows = {}       -- [name] = { missing = { slot names }, res = {...}, att = {...}, src = "addon"|"inspect", t }
@@ -124,10 +124,10 @@ function GC.Announce()
     for _, row in ipairs(GC.Rows()) do
         if row.r and #row.r.missing > 0 then lines[#lines + 1] = row.name .. " (" .. table.concat(row.r.missing, ", ") .. ")" end
     end
-    if #lines == 0 then pcall(SendChatMessage, "[Coconomics] Gear check: no missing enchants found.", ch); return end
-    local msg = "[Coconomics] Missing enchants: "
+    if #lines == 0 then pcall(SendChatMessage, "[Zugnomics] Gear check: no missing enchants found.", ch); return end
+    local msg = "[Zugnomics] Missing enchants: "
     for _, l in ipairs(lines) do
-        if #msg + #l > 240 then pcall(SendChatMessage, msg, ch); msg = "[Coconomics] " end
+        if #msg + #l > 240 then pcall(SendChatMessage, msg, ch); msg = "[Zugnomics] " end
         msg = msg .. l .. "  "
     end
     pcall(SendChatMessage, msg, ch)

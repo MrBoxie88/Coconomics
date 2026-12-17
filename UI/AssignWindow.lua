@@ -11,12 +11,12 @@ local refresh
 local TEMPLATE = "Main tank: \nOff tank: \nHealers on main tank: \nHealers on off tank: \nRaid healers: \nInterrupts: \nDispels: "
 
 local function build()
-    local f = W.Window("CoconomicsAssign", 820, 560)
+    local f = W.Window("ZugnomicsAssign", 820, 560)
     frame = f
     f:DragBy(f)
     local title = W.Text(f, 19, "text", "head"); title:SetPoint("TOPLEFT", 22, -20); title:SetText("Boss assignments")
     local sub = W.Text(f, 11, "dim"); sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-    sub:SetText("One job per line, like \"Main tank: Thorgrim\". Raiders with Coconomics get their own jobs on screen.")
+    sub:SetText("One job per line, like \"Main tank: Thorgrim\". Raiders with Zugnomics get their own jobs on screen.")
     local close = W.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
     close:SetScript("OnClick", function() f:Hide() end)
 

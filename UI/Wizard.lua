@@ -3,7 +3,7 @@ local W = CC.W
 local L = CC.Ledger
 
 -- First-time setup for a new guild: loot system, who counts as an officer, points, raid nights.
--- Opens by itself once for an officer whose guild has no loot system yet; /coco setup any time.
+-- Opens by itself once for an officer whose guild has no loot system yet; /zug setup any time.
 local frame
 local step = 1
 local pick = {}
@@ -17,10 +17,10 @@ local function cur()
 end
 
 local function build()
-    local f = W.Window("CoconomicsWizard", 640, 520)
+    local f = W.Window("ZugnomicsWizard", 640, 520)
     frame = f
     f:DragBy(f)
-    local title = W.Text(f, 20, "text", "head"); title:SetPoint("TOPLEFT", 26, -22); title:SetText("Set up Coconomics")
+    local title = W.Text(f, 20, "text", "head"); title:SetPoint("TOPLEFT", 26, -22); title:SetText("Set up Zugnomics")
     f.sub = W.Text(f, 11, "dim"); f.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); f.sub:SetPoint("RIGHT", -60, 0)
     local close = W.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
     close:SetScript("OnClick", function() CC.DB().setupDone = true; f:Hide() end)
@@ -56,7 +56,7 @@ local function build()
     end
 
     -- 1: system
-    local p1 = newPage("How does your guild hand out loot?", "Everyone in the guild with Coconomics follows this, and pages it doesn't use are hidden. Officers can change it later in Settings.")
+    local p1 = newPage("How does your guild hand out loot?", "Everyone in the guild with Zugnomics follows this, and pages it doesn't use are hidden. Officers can change it later in Settings.")
     p1.opts = {}
     local order = { "council", "dkp", "epgp", "hybrid", "sr" }
     for k, key in ipairs(order) do
@@ -134,7 +134,7 @@ local function build()
         for k, t in ipairs(f.dots) do t:SetTextColor(W.Color(k == step and "lagoonText" or (k < step and "sub" or "mute"))) end
         f.sub:SetText(("Step %d of %d · about a minute, and you can change all of it later"):format(step, #STEPS))
         f.back:SetShown(step > 1 and step < 5)
-        f.next:SetLabel(step == 4 and "Finish" or (step == 5 and "Open Coconomics" or "Next"))
+        f.next:SetLabel(step == 4 and "Finish" or (step == 5 and "Open Zugnomics" or "Next"))
         f.next:SetUsable(step ~= 1 or pick.sys ~= nil)
         for _, b in ipairs(p1.opts) do
             local on = b.key == pick.sys
@@ -218,7 +218,7 @@ function CC.OpenWizard()
     step = 1
     -- whatever the guild uses already can still be changed, but only by officers
     if CC.GuildSystem.InGuild() and not L.CanEdit() then
-        CC.Print("Only your guild's officers can set up Coconomics. Ask one to run |cff5fd3c2/coco setup|r.")
+        CC.Print("Only your guild's officers can set up Zugnomics. Ask one to run |cff5fd3c2/zug setup|r.")
         return
     end
     frame:Show()

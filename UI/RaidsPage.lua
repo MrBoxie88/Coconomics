@@ -19,7 +19,7 @@ local function build(page)
     W.Tip(assign, "Boss assignments", "Tank and healer jobs per boss, posted to the raid.")
     assign:SetScript("OnClick", function() CC.OpenAssign() end)
     check:SetScript("OnClick", function() CC.OpenCheck("buffs") end)
-    W.Tip(check, "Raid check", "Flasks, elixirs and food, gear, and who has Coconomics.")
+    W.Tip(check, "Raid check", "Flasks, elixirs and food, gear, and who has Zugnomics.")
     boss:SetScript("OnClick", function()
         W.Prompt("Boss kill", "The boss's name. Everyone in the raid gets the boss award and attendance, the bench gets its share.",
             "", "Award", function(name) if name ~= "" then RN.BossKill(name, true) end end)
@@ -156,7 +156,7 @@ local function build(page)
         local bench = RN.Bench()
         for _, n in ipairs(bench) do if CC.GuildOnline(n) and not inRaid[n] then online = online + 1 end end
         local F = {
-            { "POINTS WRITTEN BY", officer or "No officer in the raid", officer and (officer == CC.Me() and "you, automatically" or "automatically") or "needs an officer with Coconomics", officer and "lagoonText" or "coral" },
+            { "POINTS WRITTEN BY", officer or "No officer in the raid", officer and (officer == CC.Me() and "you, automatically" or "automatically") or "needs an officer with Zugnomics", officer and "lagoonText" or "coral" },
             { "BOSS AWARD", cur and (s.autoBoss and ("+" .. (bossAmt or 0) .. " " .. L.CurrencyLabel(cur)) or "Off") or "Attendance only", cur and ("bench gets " .. s.benchPct .. "%") or "loot council has no points", "sunset" },
             { "ON TIME · " .. (s.startTime or "?"), onState, cur and ("+" .. (onAmt or 0) .. " " .. L.CurrencyLabel(cur)) or "attendance only", t.onTime and "mint" or "text" },
             { "BENCH", online .. " online", #bench .. " on the list", "text" },

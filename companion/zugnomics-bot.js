@@ -1,24 +1,24 @@
 #!/usr/bin/env node
-// Coconomics bot: a Discord bot on the officer's PC that keeps Raid-Helper (Discord) and
-// Coconomics (in game) in step, both ways, and posts the night report.
+// Zugnomics bot: a Discord bot on the officer's PC that keeps Raid-Helper (Discord) and
+// Zugnomics (in game) in step, both ways, and posts the night report.
 //
 // WoW addons can't go online, so this small program runs on your PC next to the game.
 //  - Discord to game: it asks Raid-Helper for your server's upcoming events and sign-ups and
-//    writes them to <AddOns>/Coconomics/Sync/RaidHelper.lua. Coconomics reads that file when you
+//    writes them to <AddOns>/Zugnomics/Sync/RaidHelper.lua. Zugnomics reads that file when you
 //    log in or /reload, and an officer's client turns each event into a raid night.
-//  - Game to Discord: raid nights you post, edit or delete in Coconomics are saved in WoW's
+//  - Game to Discord: raid nights you post, edit or delete in Zugnomics are saved in WoW's
 //    SavedVariables when you /reload or log out. This reads them and posts, edits or deletes
 //    the Raid-Helper event to match.
 //
 //  - The bot watches your raid channels: when Raid-Helper posts, edits or deletes an event, it
 //    syncs straight away. Without a bot token it still works, checking every couple of minutes.
-//  - Night reports: Coconomics saves the report when an officer leaves the raid (or with
-//    /coco report discord); the bot posts it to your reports channel, and updates it if it changes.
+//  - Night reports: Zugnomics saves the report when an officer leaves the raid (or with
+//    /zug report discord); the bot posts it to your reports channel, and updates it if it changes.
 //
 // Needs Node.js 18 or newer, and `npm install` once in this folder.
-//   node coconomics-bot.js            run (Ctrl+C to stop)
-//   node coconomics-bot.js --once     sync once and exit
-//   node coconomics-bot.js --test     check the settings, the Raid-Helper key and the bot token
+//   node zugnomics-bot.js            run (Ctrl+C to stop)
+//   node zugnomics-bot.js --once     sync once and exit
+//   node zugnomics-bot.js --test     check the settings, the Raid-Helper key and the bot token
 
 'use strict';
 const fs = require('fs');
@@ -34,7 +34,7 @@ function fail(msg) { console.error('\n  ' + msg + '\n'); process.exit(1); }
 
 // ---------------------------------------------------------------- settings
 // config.json is written for you: the bot token and the AddOns folder are asked for in this
-// window the first time, and everything else is set up in Discord with /coconomics setup.
+// window the first time, and everything else is set up in Discord with /zugnomics setup.
 function readRaw() {
   if (!fs.existsSync(CONFIG_FILE)) return {};
   try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); }
@@ -55,15 +55,15 @@ for (const drive of ['C', 'D', 'E', 'F']) {
     ADDON_GUESSES.push(path.join(`${drive}:\\`, base, 'World of Warcraft', '_forever_', 'Interface', 'AddOns'));
   }
 }
-function hasCoconomics(dir) { return !!dir && fs.existsSync(path.join(dir, 'Coconomics', 'Coconomics.toc')); }
-function findAddons() { return ADDON_GUESSES.find(hasCoconomics) || null; }
+function hasZugnomics(dir) { return !!dir && fs.existsSync(path.join(dir, 'Zugnomics', 'Zugnomics.toc')); }
+function findAddons() { return ADDON_GUESSES.find(hasZugnomics) || null; }
 
 function loadConfig() {
   const c = readRaw();
   const rh = c.raidHelper || {};
   const dc = c.discord || {};
   const addons = c.addonsFolder;
-  const coco = addons ? path.join(addons, 'Coconomics') : null;
+  const coco = addons ? path.join(addons, 'Zugnomics') : null;
   // a channel per raid size ("10", "20", "40"), and "other" for the rest
   const posts = {};
   for (const [k, v] of Object.entries(rh.postChannels || {})) if (isId(v)) posts[String(k).toLowerCase()] = isId(v);
@@ -90,7 +90,7 @@ function loadConfig() {
   };
   // what's still missing before Raid-Helper can be synced
   cfg.missing = [];
-  if (!hasCoconomics(addons)) cfg.missing.push('the AddOns folder');
+  if (!hasZugnomics(addons)) cfg.missing.push('the AddOns folder');
   if (!cfg.serverId) cfg.missing.push('the Discord server');
   if (!cfg.apiKey) cfg.missing.push('the Raid-Helper API key');
   cfg.ready = cfg.missing.length === 0;
@@ -112,15 +112,15 @@ function ask(question) {
 async function firstRun() {
   const c = readRaw();
   let changed = false;
-  if (!hasCoconomics(c.addonsFolder)) {
+  if (!hasZugnomics(c.addonsFolder)) {
     const found = findAddons();
-    if (found) { c.addonsFolder = found; changed = true; log(`Found Coconomics in ${found}`); }
+    if (found) { c.addonsFolder = found; changed = true; log(`Found Zugnomics in ${found}`); }
     else {
-      console.log('\n  Where is your WoW Forever AddOns folder? (the one with the Coconomics folder in it)');
+      console.log('\n  Where is your WoW Forever AddOns folder? (the one with the Zugnomics folder in it)');
       for (;;) {
         const a = (await ask('  AddOns folder: ')).replace(/^"|"$/g, '');
-        if (hasCoconomics(a)) { c.addonsFolder = a; changed = true; break; }
-        console.log('  No Coconomics folder there. Try again, for example  C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns');
+        if (hasZugnomics(a)) { c.addonsFolder = a; changed = true; break; }
+        console.log('  No Zugnomics folder there. Try again, for example  C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns');
       }
     }
   }
@@ -201,8 +201,8 @@ function lua(v) {
 function toLua(cfg, events, state) {
   const now = Math.floor(Date.now() / 1000);
   const lines = [
-    '-- Written by Coconomics Sync from Raid-Helper. Don\'t edit: it\'s replaced every sync.',
-    `CoconomicsRaidHelper = { at = ${now}, server = ${lua(cfg.serverId)}, events = {`,
+    '-- Written by Zugnomics Sync from Raid-Helper. Don\'t edit: it\'s replaced every sync.',
+    `ZugnomicsRaidHelper = { at = ${now}, server = ${lua(cfg.serverId)}, events = {`,
   ];
   let people = 0;
   for (const e of events) {
@@ -241,14 +241,14 @@ function loadState() {
 }
 function saveState(state) { fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2)); }
 
-// the newest Coconomics.lua under WTF\Account\<account>\SavedVariables
+// the newest Zugnomics.lua under WTF\Account\<account>\SavedVariables
 function savedVariablesFile(cfg) {
   const acc = path.join(cfg.wtf, 'Account');
   let best = null;
   let dirs = [];
   try { dirs = fs.readdirSync(acc); } catch { return null; }
   for (const d of dirs) {
-    const f = path.join(acc, d, 'SavedVariables', 'Coconomics.lua');
+    const f = path.join(acc, d, 'SavedVariables', 'Zugnomics.lua');
     try {
       const st = fs.statSync(f);
       if (!best || st.mtimeMs > best.mtime) best = { file: f, mtime: st.mtimeMs };
@@ -257,7 +257,7 @@ function savedVariablesFile(cfg) {
   return best;
 }
 
-// Coconomics saves its to-do list for Discord as one string: CoconomicsDB.rhOutbox
+// Zugnomics saves its to-do list for Discord as one string: ZugnomicsDB.rhOutbox
 function readSavedString(file, key) {
   const text = fs.readFileSync(file, 'utf8');
   const m = text.match(new RegExp('\\["' + key + '"\\]\\s*=\\s*"((?:[^"\\\\]|\\\\[\\s\\S])*)"'));
@@ -271,12 +271,12 @@ function readOutbox(file) {
   const raw = readSavedString(file, 'rhOutbox');
   return raw ? raw.split('\n').filter(Boolean).map((l) => l.split('\t')) : [];
 }
-// night reports Coconomics saved: [{ id, t, text }]
+// night reports Zugnomics saved: [{ id, t, text }]
 function readReports(file) {
   const raw = readSavedString(file, 'reportOutbox');
   if (!raw) return [];
   const out = [];
-  const re = /@@COCO_REPORT (\S+) (\d+)@@\n([\s\S]*?)(?=\n@@COCO_REPORT |$)/g;
+  const re = /@@(?:ZUG|COCO)_REPORT (\S+) (\d+)@@\n([\s\S]*?)(?=\n@@(?:ZUG|COCO)_REPORT |$)/g;
   let m;
   while ((m = re.exec(raw))) out.push({ id: m[1], t: Number(m[2]), text: m[3] });
   return out;
@@ -302,7 +302,7 @@ async function pushChanges(cfg, state, events) {
           date: String(t),
           time: String(t),
           title: title || 'Raid',
-          description: `Posted from Coconomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
+          description: `Posted from Zugnomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
         };
         if (cfg.leaderId) body.leaderId = cfg.leaderId;
         const res = await send(cfg, 'POST', `${API}/servers/${cfg.serverId}/channels/${channel}/event`, body);
@@ -359,7 +359,7 @@ async function syncOnce(cfg, { dryRun = false } = {}) {
   if (dryRun) {
     const sv = savedVariablesFile(cfg);
     log(`OK: Raid-Helper answered with ${events.length} upcoming event(s).`);
-    log(sv ? `Found Coconomics' saved data: ${sv.file}` : `No Coconomics saved data under ${cfg.wtf} yet (log in once, then /reload).`);
+    log(sv ? `Found Zugnomics' saved data: ${sv.file}` : `No Zugnomics saved data under ${cfg.wtf} yet (log in once, then /reload).`);
     const where = Object.entries(cfg.posts).map(([k, v]) => `${/^\d+$/.test(k) ? k + '-man' : 'other raids'} -> ${v}`);
     log(where.length ? `Raid nights posted in game go to: ${where.join(', ')} (template ${cfg.templateId}).` : 'No postChannels set: raid nights posted in game won\'t go to Discord.');
     log('Nothing written (--test).');
@@ -468,15 +468,15 @@ function inviteUrl(appId) {
 async function startBot(getCfg, onSetup, tick) {
   let D;
   try { D = require('discord.js'); }
-  catch { fail('The bot needs discord.js: double-click "Start Coconomics bot.bat", or run  npm install  in this folder.'); }
+  catch { fail('The bot needs discord.js: double-click "Start Zugnomics bot.bat", or run  npm install  in this folder.'); }
   const { Client, GatewayIntentBits, Partials, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelSelectMenuBuilder,
     ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle, SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = D;
   const EPHEMERAL = { flags: MessageFlags.Ephemeral };
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages], partials: [Partials.Message, Partials.Channel] });
 
-  // ----- slash commands: /coconomics setup | name | status
+  // ----- slash commands: /zugnomics setup | name | status
   const command = new SlashCommandBuilder()
-    .setName('coconomics').setDescription('Coconomics: sync Raid-Helper with the game')
+    .setName('zugnomics').setDescription('Zugnomics: sync Raid-Helper with the game')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((c) => c.setName('setup').setDescription('Set up the bot: raid channels, reports channel, Raid-Helper key'))
     .addSubcommand((c) => c.setName('status').setDescription('What the bot is set up to do, and the last sync'))
@@ -485,7 +485,7 @@ async function startBot(getCfg, onSetup, tick) {
       .addStringOption((o) => o.setName('character').setDescription('Their character, with surname if they have one ("Thorgrim Ironhide")').setRequired(true).setMaxLength(40)));
   async function register(guild) {
     try { await guild.commands.set([command.toJSON()]); }
-    catch (e) { log(`Couldn't add /coconomics to ${guild.name}: ${e.message}. Invite the bot again with the link above (it needs "applications.commands").`); }
+    catch (e) { log(`Couldn't add /zugnomics to ${guild.name}: ${e.message}. Invite the bot again with the link above (it needs "applications.commands").`); }
   }
 
   // ----- the setup wizard
@@ -500,20 +500,20 @@ async function startBot(getCfg, onSetup, tick) {
       return new ActionRowBuilder().addComponents(menu);
     };
     return {
-      content: '**Coconomics setup · 1 of 2**\nPick the channel where Raid-Helper posts each raid. Raid nights posted in game go to the channel for their size, and the bot syncs when Raid-Helper changes an event there. Then pick where night reports go.',
+      content: '**Zugnomics setup · 1 of 2**\nPick the channel where Raid-Helper posts each raid. Raid nights posted in game go to the channel for their size, and the bot syncs when Raid-Helper changes an event there. Then pick where night reports go.',
       components: [
-        pick('coco:ch10', '10-man raids (Barrow Deeps)', p.ch10),
-        pick('coco:ch20', '20-man raids (Hyjal Summit)', p.ch20),
-        pick('coco:ch40', '40-man raids (Onyxia\'s Lair)', p.ch40),
-        pick('coco:report', 'Night reports', p.report),
-        new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('coco:next').setLabel('Next: Raid-Helper key').setStyle(ButtonStyle.Primary)),
+        pick('zug:ch10', '10-man raids (Barrow Deeps)', p.ch10),
+        pick('zug:ch20', '20-man raids (Hyjal Summit)', p.ch20),
+        pick('zug:ch40', '40-man raids (Onyxia\'s Lair)', p.ch40),
+        pick('zug:report', 'Night reports', p.report),
+        new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('zug:next').setLabel('Next: Raid-Helper key').setStyle(ButtonStyle.Primary)),
       ],
       ...EPHEMERAL,
     };
   }
   function keyModal() {
     const cfg = getCfg();
-    return new ModalBuilder().setCustomId('coco:key').setTitle('Coconomics setup · 2 of 2').addComponents(
+    return new ModalBuilder().setCustomId('zug:key').setTitle('Zugnomics setup · 2 of 2').addComponents(
       new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('key').setLabel('Raid-Helper API key (from /apikey)')
         .setStyle(TextInputStyle.Short).setRequired(!cfg.apiKey).setPlaceholder(cfg.apiKey ? 'Leave empty to keep the key you saved' : 'Paste the key Raid-Helper gave you').setMaxLength(200)),
       new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('template').setLabel('Raid-Helper template for new events')
@@ -534,16 +534,16 @@ async function startBot(getCfg, onSetup, tick) {
 
   client.on(Events.InteractionCreate, async (i) => {
     try {
-      const isSetup = (i.isChatInputCommand() && i.commandName === 'coconomics') || (i.customId || '').startsWith('coco:');
+      const isSetup = (i.isChatInputCommand() && i.commandName === 'zugnomics') || (i.customId || '').startsWith('zug:');
       if (!isSetup) return;
-      if (!canManage(i)) return i.reply({ content: 'Only members who can manage the server can set up Coconomics.', ...EPHEMERAL });
+      if (!canManage(i)) return i.reply({ content: 'Only members who can manage the server can set up Zugnomics.', ...EPHEMERAL });
       if (i.isChatInputCommand()) {
         const sub = i.options.getSubcommand();
         if (sub === 'setup') return i.reply(setupScreen(i.user.id));
         if (sub === 'status') {
           const cfg = getCfg();
           const st = loadState();
-          return i.reply({ content: `**Coconomics bot**\n${summary(cfg)}\n${cfg.ready ? 'Syncing with Raid-Helper.' : 'Not syncing yet: missing ' + cfg.missing.join(', ') + '. Run `/coconomics setup`.'}\nRaid nights posted from the game: ${Object.keys(st.created).length}`, ...EPHEMERAL });
+          return i.reply({ content: `**Zugnomics bot**\n${summary(cfg)}\n${cfg.ready ? 'Syncing with Raid-Helper.' : 'Not syncing yet: missing ' + cfg.missing.join(', ') + '. Run `/zugnomics setup`.'}\nRaid nights posted from the game: ${Object.keys(st.created).length}`, ...EPHEMERAL });
         }
         if (sub === 'name') {
           const user = i.options.getUser('member');
@@ -556,18 +556,18 @@ async function startBot(getCfg, onSetup, tick) {
           for (const k of new Set([member && member.nickname, member && member.displayName, user.globalName, user.username].filter(Boolean))) c.names[k] = character;
           writeRaw(c);
           onSetup();
-          return i.reply({ content: `${user} signs up as **${character}** in Coconomics from now on.`, ...EPHEMERAL });
+          return i.reply({ content: `${user} signs up as **${character}** in Zugnomics from now on.`, ...EPHEMERAL });
         }
       }
-      if (i.isButton() && i.customId === 'coco:setup') return i.reply(setupScreen(i.user.id));
+      if (i.isButton() && i.customId === 'zug:setup') return i.reply(setupScreen(i.user.id));
       if (i.isChannelSelectMenu()) {
         const p = pending.get(i.user.id) || {};
         p[i.customId.slice(5)] = i.values[0] || null;
         pending.set(i.user.id, p);
         return i.deferUpdate();
       }
-      if (i.isButton() && i.customId === 'coco:next') return i.showModal(keyModal());
-      if (i.isModalSubmit() && i.customId === 'coco:key') {
+      if (i.isButton() && i.customId === 'zug:next') return i.showModal(keyModal());
+      if (i.isModalSubmit() && i.customId === 'zug:key') {
         await i.deferReply(EPHEMERAL);
         const c = readRaw();
         const p = pending.get(i.user.id) || {};
@@ -576,7 +576,7 @@ async function startBot(getCfg, onSetup, tick) {
         // check the key against this server before saving anything
         try { await listEvents({ ...getCfg(), serverId: i.guildId, apiKey: key, channels: [] }); }
         catch (e) {
-          return i.editReply({ content: `Raid-Helper didn't accept that: ${e.message}\nRun \`/coconomics setup\` again.` });
+          return i.editReply({ content: `Raid-Helper didn't accept that: ${e.message}\nRun \`/zugnomics setup\` again.` });
         }
         c.raidHelper = {
           ...(c.raidHelper || {}),
@@ -592,7 +592,7 @@ async function startBot(getCfg, onSetup, tick) {
         pending.delete(i.user.id);
         const cfg = onSetup();
         log(`Set up in Discord by ${i.user.tag}.`);
-        return i.editReply({ content: `**Coconomics is set up.**\n${summary(cfg)}\n\n${cfg.ready ? 'Syncing now. Use `/coconomics name` to match members whose Discord name isn\'t their character\'s.' : 'Still missing: ' + cfg.missing.join(', ') + '.'}` });
+        return i.editReply({ content: `**Zugnomics is set up.**\n${summary(cfg)}\n\n${cfg.ready ? 'Syncing now. Use `/zugnomics name` to match members whose Discord name isn\'t their character\'s.' : 'Still missing: ' + cfg.missing.join(', ') + '.'}` });
       }
     } catch (e) {
       log('Setup error: ' + e.message);
@@ -610,10 +610,10 @@ async function startBot(getCfg, onSetup, tick) {
     const me = guild.members.me;
     const channel = [guild.systemChannel, ...guild.channels.cache.filter((c) => c.type === ChannelType.GuildText).sort((a, b) => a.rawPosition - b.rawPosition).values()]
       .find((c) => c && me && c.permissionsFor(me).has(PermissionFlagsBits.SendMessages | PermissionFlagsBits.ViewChannel));
-    if (!channel) { log(`Can't post the setup button in ${guild.name}: no channel I can write in. Use /coconomics setup.`); return; }
+    if (!channel) { log(`Can't post the setup button in ${guild.name}: no channel I can write in. Use /zugnomics setup.`); return; }
     await channel.send({
-      content: '**Coconomics is here.** It keeps Raid-Helper and the Coconomics addon in sync and posts night reports.\nSomeone who can manage the server: press the button, or type `/coconomics setup`.',
-      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('coco:setup').setLabel('Set up Coconomics').setStyle(ButtonStyle.Success))],
+      content: '**Zugnomics is here.** It keeps Raid-Helper and the Zugnomics addon in sync and posts night reports.\nSomeone who can manage the server: press the button, or type `/zugnomics setup`.',
+      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('zug:setup').setLabel('Set up Zugnomics').setStyle(ButtonStyle.Success))],
     });
     st.prompted[guild.id] = Date.now();
     saveState(st);
@@ -654,7 +654,7 @@ async function startBot(getCfg, onSetup, tick) {
   const getCfg = () => cfg;
 
   if (test || once) {
-    if (!cfg.ready) fail('Not set up yet: missing ' + cfg.missing.join(', ') + '. Start the bot and run /coconomics setup in Discord.');
+    if (!cfg.ready) fail('Not set up yet: missing ' + cfg.missing.join(', ') + '. Start the bot and run /zugnomics setup in Discord.');
     if (once) { await syncOnce(cfg).catch((e) => fail(e.message)); return; }
     await syncOnce(cfg, { dryRun: true }).catch((e) => fail(e.message));
     if (!cfg.botToken) { log('No Discord bot token: it checks Raid-Helper every couple of minutes instead of watching, and won\'t post reports.'); return; }
@@ -662,7 +662,7 @@ async function startBot(getCfg, onSetup, tick) {
     await new Promise((r) => setTimeout(r, 4000));
     if (cfg.reportChannel) {
       try { const ch = await client.channels.fetch(cfg.reportChannel); log(`Night reports go to #${ch.name}.`); }
-      catch { log('The bot can\'t see the reports channel: check its access, or pick another in /coconomics setup.'); }
+      catch { log('The bot can\'t see the reports channel: check its access, or pick another in /zugnomics setup.'); }
     } else log('No reports channel: night reports won\'t be posted.');
     client.destroy();
     return;
@@ -679,8 +679,8 @@ async function startBot(getCfg, onSetup, tick) {
       await syncOnce(cfg);
       if (client) await postReports(cfg, loadState(), client);
       // the window's title shows it's alive, without filling the window with lines
-      process.title = `Coconomics bot · checked ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    } catch (e) { log('Sync failed: ' + e.message); process.title = 'Coconomics bot · sync failed, see window'; }
+      process.title = `Zugnomics bot · checked ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    } catch (e) { log('Sync failed: ' + e.message); process.title = 'Zugnomics bot · sync failed, see window'; }
     busy = false;
     if (again) { again = false; tick(); }
   };
@@ -691,11 +691,11 @@ async function startBot(getCfg, onSetup, tick) {
   else if (!cfg.ready) fail('Without a bot token, fill in config.json by hand (see config.example.json): missing ' + cfg.missing.join(', ') + '.');
   log(cfg.ready
     ? `Raid-Helper server ${cfg.serverId}, both ways${client ? ', watching Discord' : ''}, checking every ${cfg.every} s. Ctrl+C to stop.`
-    : 'Waiting for setup: run /coconomics setup in your Discord server. Ctrl+C to stop.');
+    : 'Waiting for setup: run /zugnomics setup in your Discord server. Ctrl+C to stop.');
   await tick();
   // Raid-Helper is checked every couple of minutes too, in case a change in Discord was missed
   setInterval(tick, cfg.every * 1000);
-  // a /reload or logout saves Coconomics' data: sync right away instead of waiting
+  // a /reload or logout saves Zugnomics' data: sync right away instead of waiting
   let seenMtime = 0;
   setInterval(() => {
     if (!cfg.ready) return;

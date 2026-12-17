@@ -1,14 +1,14 @@
-# Coconomics: Loot Economy for WoW Forever
+# Zugnomics: Loot Economy for WoW Forever
 
 **Loot council, DKP, EP/GP and soft reserves in one addon.** A synced points ledger, raid-night automation, sign-ups and a loot plan for every boss, so your officers can stop juggling spreadsheets and your raiders always know where they stand.
 
-Type **`/coco`** to open it. **`/coco test`** runs a practice loot session by yourself, no raid needed.
+Type **`/zug`** to open it. **`/zug test`** runs a practice loot session by yourself, no raid needed.
 
 ---
 
 ## Pick your loot system
 
-Your officers choose once, and everyone in the guild with Coconomics follows. Pages your system doesn't use are hidden, so raiders only see what matters.
+Your officers choose once, and everyone in the guild with Zugnomics follows. Pages your system doesn't use are hidden, so raiders only see what matters.
 
 | System | How loot is decided |
 |---|---|
@@ -23,7 +23,7 @@ Your officers choose once, and everyone in the guild with Coconomics follows. Pa
 - **Every item from a boss at once.** Raiders get one popup with all of them and answer each in a click
 - **Answers, votes, bids and rolls side by side**, with each player's equipped gear, BiS progress and items won this month
 - **A suggested winner** for every item, based on your system's rules
-- **Proxy bids:** in open DKP auctions, set your max and Coconomics raises your bid for you
+- **Proxy bids:** in open DKP auctions, set your max and Zugnomics raises your bid for you
 - **Auto-pass** on items you can't use (wrong armor, weapon or class)
 - **Trade timers:** awarded items go into the trade window when you open a trade with the winner, with a warning before the 2-hour trade window runs out
 
@@ -54,7 +54,7 @@ Your officers choose once, and everyone in the guild with Coconomics follows. Pa
 
 ## No addon? No problem
 
-Raiders without Coconomics can still take part by whispering. The loot master posts the items in raid chat, numbered:
+Raiders without Zugnomics can still take part by whispering. The loot master posts the items in raid chat, numbered:
 
 | Whisper the loot master | Does |
 |---|---|
@@ -68,16 +68,16 @@ Whisper any officer `dkp` for your points, `signup coming` for the next raid, or
 
 ## Always up to date
 
-Coconomics tells you when a guildmate runs a newer version, and **`/coco update`** shows where to get it. **`/coco version`** shows who in your raid has the addon and which version.
+Zugnomics tells you when a guildmate runs a newer version, and **`/zug update`** shows where to get it. **`/zug version`** shows who in your raid has the addon and which version.
 
 ---
 
 ### Slash commands
 
-`/coco` · `test` · `testsystem [system]` · `history` · `plan` · `me` · `signups` · `check` · `report` · `version` · `update` · `sr [item]` · `wish [item]` · `trade` · `import` · `backup` · `settings` · `minimap`
+`/zug` · `test` · `testsystem [system]` · `history` · `plan` · `me` · `signups` · `check` · `report` · `version` · `update` · `sr [item]` · `wish [item]` · `trade` · `import` · `backup` · `settings` · `minimap`
 
 ### Good to know
 
 - Built for **WoW Forever**
 - Works with **FojjiCore** when it's installed (BiS lists, loot tables, attendance), but doesn't need it
-- Bugs and ideas: [GitHub](https://github.com/MrBoxie88/Coconomics/issues)
+- Bugs and ideas: [GitHub](https://github.com/MrBoxie88/coconomics/issues)

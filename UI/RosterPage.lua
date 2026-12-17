@@ -30,7 +30,7 @@ end
 local function build(page)
     local head = CC.PageHeader(page, "Roster", "Professions, attunements and raid records of everyone in the guild")
     local ask = head:AddRight(W.Button(page, "Ask for updates", 140, 36, "ghost"))
-    W.Tip(ask, "Ask for updates", "Everyone online with Coconomics sends their profile again.")
+    W.Tip(ask, "Ask for updates", "Everyone online with Zugnomics sends their profile again.")
     ask:SetScript("OnClick", function() RO.AskAll(true); CC.Print("Asked the guild for fresh profiles.") end)
 
     ------------------------------------------------------------------
@@ -129,7 +129,7 @@ local function build(page)
         if m.rank then bits[#bits + 1] = m.rank end
         bits[#bits + 1] = m.guild and lastSeen(m) or "In your group"
         pline:SetText(table.concat(bits, " · "))
-        psrc:SetText(p and (("Profile from %s · Coconomics %s"):format(ago(p.t), p.v or "")) or "No profile yet: they share one when they log in with Coconomics.")
+        psrc:SetText(p and (("Profile from %s · Zugnomics %s"):format(ago(p.t), p.v or "")) or "No profile yet: they share one when they log in with Zugnomics.")
 
         local rec = m.rec or RO.Record(m.name)
         bigA:SetText(rec.won30); capA:SetText("Items won · 30 days")
@@ -189,7 +189,7 @@ local function build(page)
         list:SetData(rows)
         local shared = 0
         for _, m in ipairs(all) do if m.p then shared = shared + 1 end end
-        count:SetText(("%d shown · %d of %d with Coconomics"):format(#rows, shared, #all))
+        count:SetText(("%d shown · %d of %d with Zugnomics"):format(#rows, shared, #all))
         local sel
         for _, m in ipairs(all) do if m.name == selName then sel = m end end
         if not sel then sel = rows[1]; selName = sel and sel.name end

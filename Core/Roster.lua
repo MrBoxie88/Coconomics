@@ -2,7 +2,7 @@ local _, CC = ...
 local L = CC.Ledger
 
 -- Roster: every guild member's professions, resistances and attunements, with their raid
--- record. Raiders with Coconomics share their profile at login and when their skills change.
+-- record. Raiders with Zugnomics share their profile at login and when their skills change.
 local RO = {}
 CC.Roster = RO
 
@@ -63,7 +63,7 @@ function RO.Share(force)
     CC:Fire("ROSTER", CC.Me())
 end
 
--- ask everyone with Coconomics for their profile (when the roster is opened; not too often)
+-- ask everyone with Zugnomics for their profile (when the roster is opened; not too often)
 local lastAsk = -1000
 function RO.AskAll(force)
     if not (IsInGuild and IsInGuild()) or GetTime() - lastAsk < (force and 30 or 300) then return end

@@ -80,7 +80,7 @@ local function build(page)
     local autoTrade = W.Switch(body, function(v) d.autoTrade = v end)
     ml:Row("Put awards in the trade", "Opening a trade with a winner adds their items", autoTrade)
     local wCmd = W.Switch(body, function(v) d.whisperCommands = v end)
-    x.rWCmd = ml:Row("Whisper commands", "Raiders without Coconomics answer by whisper: '1 need', '1 bid 50'", wCmd)
+    x.rWCmd = ml:Row("Whisper commands", "Raiders without Zugnomics answer by whisper: '1 need', '1 bid 50'", wCmd)
     local wAnn = W.Switch(body, function(v) d.whisperAnnounce = v end)
     ml:Row("Post loot in raid chat", "Numbered items and how to whisper, when a session starts", wAnn)
     local wHide = W.Switch(body, function(v) d.hideWhispers = v end)
@@ -223,7 +223,7 @@ local function build(page)
 
     local look = W.Card(body, "Window")
     local scale = W.Stepper(body, 0.7, 1.3, 0.05, function(v) CC.SetScale(v) end, function(v) return math.floor(v * 100 + 0.5) .. "%" end)
-    look:Row("Size", "Scales every Coconomics window", scale)
+    look:Row("Size", "Scales every Zugnomics window", scale)
     local mm = W.Switch(body, function(v) d.minimap.hide = not v; if CC.UpdateMinimap then CC.UpdateMinimap() end end)
     look:Row("Minimap button", "Left-click opens, right-click shows the loot popup", mm)
     local testBtn = W.Button(body, "Start a test session", 170, 36, "primary")
@@ -236,10 +236,10 @@ local function build(page)
     W.Box(about, "shell", "line", 12)
     local big = about:CreateTexture(nil, "ARTWORK"); big:SetTexture(W.MEDIA .. "logo-full"); big:SetSize(132, 132)
     big:SetPoint("LEFT", 12, 0)
-    local at = W.Text(about, 18, "text", "head"); at:SetPoint("TOPLEFT", big, "TOPRIGHT", 12, -30); at:SetText("Coconomics " .. CC.VERSION)
+    local at = W.Text(about, 18, "text", "head"); at:SetPoint("TOPLEFT", big, "TOPRIGHT", 12, -30); at:SetText("Zugnomics " .. CC.VERSION)
     local ab = W.Text(about, 12, "dim"); ab:SetPoint("TOPLEFT", at, "BOTTOMLEFT", 0, -8); ab:SetPoint("RIGHT", -18, 0)
     ab:SetWordWrap(true); ab:SetJustifyV("TOP")
-    ab:SetText("Crack open the loot. Loot council, DKP and EP/GP with a synced points ledger. /coco test tries the system you picked, alone.")
+    ab:SetText("Crack open the loot. Loot council, DKP and EP/GP with a synced points ledger. /zug test tries the system you picked, alone.")
     local av = W.Text(about, 12, "sub"); av:SetPoint("TOPLEFT", ab, "BOTTOMLEFT", 0, -10); av:SetPoint("RIGHT", -170, 0)
     local upd = W.Button(about, "Updates", 130, 34, "ghost")
     upd:SetPoint("BOTTOMRIGHT", -16, 16)
@@ -289,7 +289,7 @@ local function build(page)
         show(x.rImport, cur ~= nil); show(x.rBackup, cur ~= nil); show(overRow, cur ~= nil)
         show(x.rRC, sys ~= "sr")
         if x.rWCmd.help then
-            x.rWCmd.help:SetText("Raiders without Coconomics answer by whisper: " .. (isDKP and sys == "dkp" and "'1 bid 50', '1 pass'"
+            x.rWCmd.help:SetText("Raiders without Zugnomics answer by whisper: " .. (isDKP and sys == "dkp" and "'1 bid 50', '1 pass'"
                 or (sys == "sr" and "'sr [item]', '1 roll'" or "'1 need', '1 greed'")))
         end
         night.desc:SetText(cur and "Written by one officer in the raid, so nothing is paid twice." or "Start time, sign-ups and invites. Attendance is still saved.")
@@ -325,11 +325,11 @@ local function build(page)
         end
         local by, t = CC.GuildSystem.SetBy()
         if CC.GuildSystem.Testing() then
-            sysNote:SetText(W.Hex("sunset") .. "Testing on your client only|r · /coco testsystem off goes back to the guild's")
+            sysNote:SetText(W.Hex("sunset") .. "Testing on your client only|r · /zug testsystem off goes back to the guild's")
         elseif CC.GuildSystem.Locked() then
             sysNote:SetText("Your officers pick this for the whole guild" .. (by and (" · set by " .. by .. " " .. CC.Ago(t)) or "") .. ". Pages it doesn't use are hidden.")
         elseif CC.GuildSystem.InGuild() then
-            sysNote:SetText("Applies to everyone in the guild with Coconomics" .. (by and (" · last set by " .. by .. " " .. CC.Ago(t)) or "") .. ". Pages it doesn't use are hidden.")
+            sysNote:SetText("Applies to everyone in the guild with Zugnomics" .. (by and (" · last set by " .. by .. " " .. CC.Ago(t)) or "") .. ". Pages it doesn't use are hidden.")
         else
             sysNote:SetText("Pages this system doesn't use are hidden.")
         end

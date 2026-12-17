@@ -100,9 +100,9 @@ function C.Announce()
     if not ch then return end
     local rows = C.Scan()
     local flask, food = C.Missing(rows)
-    if #flask == 0 and #food == 0 then pcall(SendChatMessage, "[Coconomics] Buff check: everyone is ready.", ch); return end
-    if #flask > 0 then pcall(SendChatMessage, "[Coconomics] No flask/elixirs: " .. table.concat(flask, ", "), ch) end
-    if #food > 0 then pcall(SendChatMessage, "[Coconomics] No food buff: " .. table.concat(food, ", "), ch) end
+    if #flask == 0 and #food == 0 then pcall(SendChatMessage, "[Zugnomics] Buff check: everyone is ready.", ch); return end
+    if #flask > 0 then pcall(SendChatMessage, "[Zugnomics] No flask/elixirs: " .. table.concat(flask, ", "), ch) end
+    if #food > 0 then pcall(SendChatMessage, "[Zugnomics] No food buff: " .. table.concat(food, ", "), ch) end
 end
 
 -- officers: points for everyone who came prepared

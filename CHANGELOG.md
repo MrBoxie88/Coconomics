@@ -1,16 +1,18 @@
-# Coconomics
+# Zugnomics
 
-## 0.8.4
+## 0.9.0
 
+- **Coconomics is now Zugnomics**, after the guild. It's a new addon folder (Zugnomics): install it, log in once with the old Coconomics folder still there, and Zugnomics copies all your Coconomics data (ledger, history, settings, wishlists, raid nights) and turns Coconomics off. Then `/reload` and delete the Coconomics folder. `/zugnomics` or `/zug` opens it. Zugnomics and older Coconomics versions still talk to each other in raids
+- The Discord bot is now the Zugnomics bot (`/zugnomics setup` in Discord). Copy `config.json` and `state.json` from your old bot folder into the new one to keep its setup
 - Loot plan shows only the raids open on WoW Forever: Barrow Deeps, Hyjal Summit and Onyxia's Lair (no dungeons or classic raids)
-- Boss kills are recorded automatically by every raider's Coconomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
-- Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/coco plan <text>` opens it searching. Smaller, tighter loot cards
-- New Roster page: everyone in the guild with their level, rank and attendance. Pick someone to see their raid record (attendance, items won, last item), professions, resistances, attunements and guild notes. Raiders with Coconomics share their profile when they log in. `/coco roster`
+- Boss kills are recorded automatically by every raider's Zugnomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
+- Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/zug plan <text>` opens it searching. Smaller, tighter loot cards
+- New Roster page: everyone in the guild with their level, rank and attendance. Pick someone to see their raid record (attendance, items won, last item), professions, resistances, attunements and guild notes. Raiders with Zugnomics share their profile when they log in. `/zug roster`
 - Removed the Sign-ups and Groups pages
 - Smaller minimap button
 - Ready check: the consumables check shows in a popup (who has no flask or elixirs, who has no food, with "Tell the raid" and "Open raid check") instead of a line in chat. Drag it where you like; it closes by itself when everyone is ready
-- The Coconomics bot replaces Coconomics Sync: a Discord bot that runs on an officer's PC (GitHub repo, `companion` folder). It watches your raid channels and syncs as soon as Raid-Helper posts, edits or deletes an event, keeps syncing raid nights both ways, and posts the night report
-- Night reports for Discord: saved when an officer leaves the raid group or logs out after a raid (or with `/coco report discord`), then posted by the bot; a later report the same night edits the post
+- The Zugnomics bot replaces Zugnomics Sync: a Discord bot that runs on an officer's PC (GitHub repo, `companion` folder). It watches your raid channels and syncs as soon as Raid-Helper posts, edits or deletes an event, keeps syncing raid nights both ways, and posts the night report
+- Night reports for Discord: saved when an officer leaves the raid group or logs out after a raid (or with `/zug report discord`), then posted by the bot; a later report the same night edits the post
 
 ## 0.8.3
 

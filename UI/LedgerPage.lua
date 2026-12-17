@@ -218,7 +218,7 @@ local function build(page)
             pn:SetText(("Reason: %s · %s. Undo from the ledger any time."):format(F.reason, list2))
         end
         add:SetUsable(can and #who > 0 and n ~= 0)
-        foot:SetText(can and "Synced to everyone in the guild with Coconomics" or (L.Ready() and "Only officers can change points" or "Join a guild to keep a points ledger"))
+        foot:SetText(can and "Synced to everyone in the guild with Zugnomics" or (L.Ready() and "Only officers can change points" or "Join a guild to keep a points ledger"))
     end
     return page.refresh
 end

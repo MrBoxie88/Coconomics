@@ -1,7 +1,7 @@
 local _, CC = ...
 
 -- Reading item tooltips: "can I use this?" and "how long can this still be traded?"
-local tip = CreateFrame("GameTooltip", "CoconomicsScanTip", nil, "GameTooltipTemplate")
+local tip = CreateFrame("GameTooltip", "ZugnomicsScanTip", nil, "GameTooltipTemplate")
 if tip.SetOwner then tip:SetOwner(WorldFrame or UIParent, "ANCHOR_NONE") end
 
 -- every line of a tooltip: { text, r, g, b }
@@ -10,7 +10,7 @@ local function lines()
     local n = tip.NumLines and tip:NumLines() or 0
     for i = 1, n or 0 do
         for _, side in ipairs({ "Left", "Right" }) do
-            local fs = _G["CoconomicsScanTipText" .. side .. i]
+            local fs = _G["ZugnomicsScanTipText" .. side .. i]
             local text = fs and fs.GetText and fs:GetText()
             if text and text ~= "" then
                 local r, g, b = fs:GetTextColor()

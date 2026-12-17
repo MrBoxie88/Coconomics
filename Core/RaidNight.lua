@@ -124,7 +124,7 @@ RN.PointsFor = pointsFor
 
 local function benchShare(amount) return math.floor(amount * (RN.Settings().benchPct or 0) / 100 + 0.5) end
 
--- Every boss kill is recorded, on every raider's Coconomics: it shows as down on the loot plan
+-- Every boss kill is recorded, on every raider's Zugnomics: it shows as down on the loot plan
 -- and in tonight's kills. Attendance and points are written by the points officer only.
 local lastKill = {}
 function RN.RecordKill(boss, zone)
@@ -233,8 +233,8 @@ ev:SetScript("OnEvent", function(_, event, ...)
         if CC.Trim(msg):lower() ~= (RN.Settings().benchWord or "bench"):lower() then return end
         if not CC.GuildRank(sender) then return end
         local added = RN.BenchAdd(sender)
-        pcall(SendChatMessage, added and "Coconomics: you're on the bench for tonight. You'll get bench points while you're online."
-            or "Coconomics: you're already on the bench.", "WHISPER", nil, sender)
+        pcall(SendChatMessage, added and "Zugnomics: you're on the bench for tonight. You'll get bench points while you're online."
+            or "Zugnomics: you're already on the bench.", "WHISPER", nil, sender)
     end
 end)
 

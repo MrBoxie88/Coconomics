@@ -93,7 +93,7 @@ local function refreshReserves()
 end
 local function openReserves()
     if not resWin then
-        local f = W.Window("CoconomicsReserves", 460, 520)
+        local f = W.Window("ZugnomicsReserves", 460, 520)
         resWin = f
         f:SetFrameStrata("DIALOG")
         f:DragBy(f)
@@ -154,7 +154,7 @@ local function build(page)
     local head = CC.PageHeader(page, "Loot plan", "")
     local share = head:AddRight(W.Button(page, "Share", 80, 36, "ghost"))
     share:SetScript("OnClick", function() PL.Share() end)
-    W.Tip(share, "Share with the guild", "Sends priorities and That's My BiS lists to everyone in the guild with Coconomics.")
+    W.Tip(share, "Share with the guild", "Sends priorities and That's My BiS lists to everyone in the guild with Zugnomics.")
     local tmb = head:AddRight(W.Button(page, "Import TMB", 110, 36, "ghost"))
     tmb:SetScript("OnClick", importTMB)
     local raidBtn = head:AddRight(W.Button(page, "Raid", 200, 36, "ghost"))
@@ -513,9 +513,9 @@ local function build(page)
         local rows2 = {}
         for k = 1, #cards, 2 do rows2[#rows2 + 1] = { cards[k], cards[k + 1] } end
         grid:SetData(rows2)
-        empty:SetText(not x and "No loot tables yet. They come from FojjiCore's Codex and Dungeon Journal, and from loot Coconomics sees in sessions."
+        empty:SetText(not x and "No loot tables yet. They come from FojjiCore's Codex and Dungeon Journal, and from loot Zugnomics sees in sessions."
             or (#cards == 0 and query ~= "" and "Nothing matches. Items still loading are found once the game has them, so try again in a moment.")
-            or (#cards == 0 and "No loot known for this boss yet. Coconomics learns it the first time it drops, from anyone in the guild with the addon, and shares it with everyone." or ""))
+            or (#cards == 0 and "No loot known for this boss yet. Zugnomics learns it the first time it drops, from anyone in the guild with the addon, and shares it with everyone." or ""))
         hint:SetText(L.CanEdit() and "Right-click a card: priority · Shift+right-click: price" or "")
 
         -- your night: my wishlist items still to drop here, in kill order
@@ -571,7 +571,7 @@ CC:On("RESERVE", upd)
 CC:On("RAIDNIGHT", upd)
 CC:On("LEDGER", upd)
 
--- /coco plan <text>: open the loot plan searching for it
+-- /zug plan <text>: open the loot plan searching for it
 function CC.PlanSearch(text)
     CC.Open("plan")
     query = CC.Trim(text or ""):lower()

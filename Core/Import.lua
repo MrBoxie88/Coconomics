@@ -223,7 +223,7 @@ end
 -- returns added, total, guild name in the backup (or nil, why)
 function I.Restore(text)
     local body = CC.Trim(text or ""):match("^COCO1:(.+)$")
-    if not body then return nil, "That is not a Coconomics backup." end
+    if not body then return nil, "That is not a Zugnomics backup." end
     local raw = b64dec(body)
     local data = raw and CC.Unpack(raw)
     if type(data) ~= "table" or type(data.e) ~= "table" then return nil, "The backup is damaged or cut off." end

@@ -12,7 +12,7 @@ local function place()
 end
 
 local function create()
-    btn = CreateFrame("Button", "CoconomicsMinimapButton", Minimap)
+    btn = CreateFrame("Button", "ZugnomicsMinimapButton", Minimap)
     btn:SetSize(28, 28)
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(8)
@@ -39,7 +39,7 @@ local function create()
     btn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Coconomics", 0.96, 0.92, 0.86)
+        GameTooltip:SetText("Zugnomics", 0.96, 0.92, 0.86)
         local s = CC.session
         if s and not s.closed then GameTooltip:AddLine(("Session running · %d item%s"):format(#s.items, #s.items == 1 and "" or "s"), 0.37, 0.83, 0.76) end
         local l = CC.Version.Latest()

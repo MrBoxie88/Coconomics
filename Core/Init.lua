@@ -1,15 +1,15 @@
 local _, CC = ...
-Coconomics = CC
+Zugnomics = CC
 -- the version comes from the .toc, so a release only changes it in one place
 do
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local v = meta and meta("Coconomics", "Version")
-    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.8.4"
+    local v = meta and meta("Zugnomics", "Version")
+    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.9.0"
 end
 -- where players get updates
 CC.DOWNLOAD = {
     { "CurseForge", "https://www.curseforge.com/wow/addons/coconomics" },
-    { "GitHub", "https://github.com/MrBoxie88/Coconomics/releases" },
+    { "GitHub", "https://github.com/MrBoxie88/coconomics/releases" },
 }
 -- FojjiCore is optional: when it is loaded we borrow its BiS lists and attendance
 local function Fojji() return FojjiCoreNS end
@@ -47,7 +47,7 @@ local myFull
 function CC.Me()
     if myFull then return myFull end
     local base = CC.Short(UnitName("player"))
-    local d = CoconomicsDB and CoconomicsDB.myNames
+    local d = ZugnomicsDB and ZugnomicsDB.myNames
     local saved = d and base and d[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")]
     if saved and CC.FirstName(saved) == base then myFull = saved; return saved end
     return base
@@ -58,14 +58,14 @@ function CC.SetMyName(full)
     if not full or not base or CC.FirstName(full) ~= CC.FirstName(base) or full == myFull then return end
     local old = CC.Me()
     myFull = full
-    if CoconomicsDB then
-        CoconomicsDB.myNames = CoconomicsDB.myNames or {}
-        CoconomicsDB.myNames[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")] = full
+    if ZugnomicsDB then
+        ZugnomicsDB.myNames = ZugnomicsDB.myNames or {}
+        ZugnomicsDB.myNames[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")] = full
     end
     if old ~= full then CC:Fire("MYNAME", full, old) end
 end
 function CC.Print(msg)
-    print("|cff3fc7b3Coco|r|cfff4a259nomics|r: " .. tostring(msg))
+    print("|cff3fc7b3Zug|r|cfff4a259nomics|r: " .. tostring(msg))
 end
 function CC.Trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 function CC.ItemID(link)
@@ -112,6 +112,7 @@ function CC:On(event, fn)
     table.insert(listeners[event], fn)
 end
 function CC:Fire(event, ...)
+    if CC.dormant then return end   -- the old Coconomics is running this session (see below)
     local list = listeners[event]
     if not list then return end
     for i = 1, #list do
@@ -153,7 +154,7 @@ function CC.ResponseInfo(key, session)
 end
 
 ------------------------------------------------------------------------
--- saved settings: CoconomicsDB (account wide)
+-- saved settings: ZugnomicsDB (account wide)
 ------------------------------------------------------------------------
 local DEFAULTS = {
     council = { maxRank = 1, names = "" },
@@ -168,8 +169,8 @@ local DEFAULTS = {
     buffCheck = true,     -- check flasks, elixirs and food on a ready check
 }
 function CC.DB()
-    CoconomicsDB = CoconomicsDB or {}
-    local d = CoconomicsDB
+    ZugnomicsDB = ZugnomicsDB or {}
+    local d = ZugnomicsDB
     for k, v in pairs(DEFAULTS) do
         if d[k] == nil then
             if type(v) == "table" then
@@ -341,3 +342,61 @@ function CC.FojjiAttendance(name)
     end
     return attCache[name]
 end
+
+------------------------------------------------------------------------
+-- Coconomics is now Zugnomics. The first time Zugnomics loads with the old Coconomics folder
+-- still installed, it copies Coconomics' saved data (CoconomicsDB) and turns Coconomics off.
+-- For that one session Zugnomics stays quiet (no window, no messages to others), so the two
+-- don't both run; a /reload finishes the move.
+------------------------------------------------------------------------
+local function copy(v, seen)
+    if type(v) ~= "table" then return v end
+    seen = seen or {}
+    if seen[v] then return seen[v] end
+    local out = {}
+    seen[v] = out
+    for k, x in pairs(v) do out[copy(k, seen)] = copy(x, seen) end
+    return out
+end
+local function oldRunning()
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    return loaded and loaded("Coconomics") and true or false
+end
+local takeover = CreateFrame("Frame")
+takeover:RegisterEvent("ADDON_LOADED")
+takeover:RegisterEvent("PLAYER_LOGIN")
+takeover:SetScript("OnEvent", function(_, event, name)
+    if event == "ADDON_LOADED" then
+        if name ~= "Zugnomics" then return end
+        local d = rawget(_G, "ZugnomicsDB")
+        local fresh = type(d) ~= "table" or not d.zugSince
+        local old = rawget(_G, "CoconomicsDB")
+        if fresh and type(old) == "table" then
+            ZugnomicsDB = copy(old)
+            ZugnomicsDB.fromCoconomics = time()
+            CC.copiedOld = true
+        elseif fresh then
+            ZugnomicsDB = type(d) == "table" and d or {}
+        end
+        ZugnomicsDB.zugSince = ZugnomicsDB.zugSince or time()
+        if oldRunning() then
+            CC.dormant = true
+            local disable = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
+            if disable then pcall(disable, "Coconomics") end
+        end
+        return
+    end
+    -- logged in: tell them what happened
+    if not CC.dormant then
+        if CC.copiedOld then print("|cff3fc7b3Zug|r|cfff4a259nomics|r: your Coconomics data was copied over.") end
+        return
+    end
+    StaticPopupDialogs.ZUGNOMICS_TAKEOVER = {
+        text = (CC.copiedOld and "Coconomics is now |cff3fc7b3Zug|r|cfff4a259nomics|r.\n\nYour Coconomics data was copied over and Coconomics has been turned off. Reload to finish, then you can delete the Coconomics folder."
+            or "|cff3fc7b3Zug|r|cfff4a259nomics|r replaces Coconomics, which has been turned off.\n\nReload to finish, then you can delete the Coconomics folder."),
+        button1 = "Reload now", button2 = "Later",
+        OnAccept = function() ReloadUI() end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    StaticPopup_Show("ZUGNOMICS_TAKEOVER")
+end)

@@ -1,7 +1,7 @@
 local _, CC = ...
 local L = CC.Ledger
 
--- The guild's loot system: an officer picks it, everyone in the guild with Coconomics follows.
+-- The guild's loot system: an officer picks it, everyone in the guild with Zugnomics follows.
 -- Members can't change it; pages the system doesn't use are hidden for everyone.
 local GS = {}
 CC.GuildSystem = GS
@@ -142,8 +142,8 @@ local function takeOfficers(d, who)
     applyOfficers(r, cleanAdmins(d.a), by, t)
     local now = L.IsOfficer(CC.Me()) == true
     if was ~= now then
-        CC.Print(now and ("%s made you an officer in Coconomics: you can change its settings now."):format(by)
-            or ("%s changed the officers: Coconomics settings are read-only for you now."):format(by))
+        CC.Print(now and ("%s made you an officer in Zugnomics: you can change its settings now."):format(by)
+            or ("%s changed the officers: Zugnomics settings are read-only for you now."):format(by))
     end
 end
 local function take(d, who)

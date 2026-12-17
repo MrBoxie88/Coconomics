@@ -1,8 +1,13 @@
 local _, CC = ...
 
-SLASH_COCONOMICS1 = "/coco"
-SLASH_COCONOMICS2 = "/coconomics"
-SlashCmdList.COCONOMICS = function(msg)
+SLASH_ZUGNOMICS1 = "/zugnomics"
+SLASH_ZUGNOMICS2 = "/zug"
+SlashCmdList.ZUGNOMICS = function(msg)
+    if CC.dormant then
+        if StaticPopup_Show then StaticPopup_Show("ZUGNOMICS_TAKEOVER") end
+        print("Zugnomics: /reload to finish moving from Coconomics.")
+        return
+    end
     msg = CC.Trim(msg or "")
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
@@ -13,7 +18,7 @@ SlashCmdList.COCONOMICS = function(msg)
     elseif cmd == "add" then
         local links = {}
         for link in rest:gmatch("|c%x+|Hitem:.-|h.-|h|r") do links[#links + 1] = link end
-        if #links == 0 then CC.Print("Usage: /coco add [item] [item] ... (shift-click items into the line)") else CC:AddItems(links) end
+        if #links == 0 then CC.Print("Usage: /zug add [item] [item] ... (shift-click items into the line)") else CC:AddItems(links) end
     elseif cmd == "popup" then
         CC.ShowPopup()
     elseif cmd == "end" then
@@ -45,15 +50,15 @@ SlashCmdList.COCONOMICS = function(msg)
             CC.Print("Test system off. Back to your guild's: " .. ((CC.SYSTEMS[CC.DB().system] or {})[1] or CC.DB().system) .. ".")
         elseif alias[want] then
             CC.GuildSystem.SetTest(alias[want])
-            CC.Print(("Testing |cff5fd3c2%s|r on your client only (nothing is sent to the guild). /coco test runs a practice session. /coco testsystem off goes back."):format(CC.SYSTEMS[alias[want]][1]))
+            CC.Print(("Testing |cff5fd3c2%s|r on your client only (nothing is sent to the guild). /zug test runs a practice session. /zug testsystem off goes back."):format(CC.SYSTEMS[alias[want]][1]))
         else
-            CC.Print("/coco testsystem council | dkp | epgp | hybrid | sr | off" .. (CC.GuildSystem.Testing() and (" · now testing " .. CC.GuildSystem.Testing()) or ""))
+            CC.Print("/zug testsystem council | dkp | epgp | hybrid | sr | off" .. (CC.GuildSystem.Testing() and (" · now testing " .. CC.GuildSystem.Testing()) or ""))
         end
     elseif cmd == "check" or cmd == "buffs" then
         CC.OpenCheck("buffs")
     elseif cmd == "version" or cmd == "versions" then
         local l = CC.Version.Latest()
-        CC.Print(("You have Coconomics %s. %s"):format(CC.VERSION, l and ("|cfff4a259%s is out|r: /coco update for the links."):format(l.v) or "That's the newest anyone in your guild runs."))
+        CC.Print(("You have Zugnomics %s. %s"):format(CC.VERSION, l and ("|cfff4a259%s is out|r: /zug update for the links."):format(l.v) or "That's the newest anyone in your guild runs."))
         CC.OpenCheck("versions")
     elseif cmd == "update" or cmd == "download" then
         CC.Version.ShowUpdate()
@@ -89,11 +94,11 @@ SlashCmdList.COCONOMICS = function(msg)
             if op == "add" then out[#out + 1] = who end
             if op == "remove" and not found then CC.Print(who .. " isn't on the list."); return end
             if GS.SetOfficers(GS.OfficerRank() or CC.Ledger.Settings().officerRank or 1, out) then
-                CC.Print(op == "add" and (who .. " is now an officer in Coconomics.") or (who .. " is no longer an officer in Coconomics."))
+                CC.Print(op == "add" and (who .. " is now an officer in Zugnomics.") or (who .. " is no longer an officer in Zugnomics."))
             end
         else
             local adm = GS.Admins()
-            CC.Print(("Officers: %s and up%s. Guild master: /coco officer add Name, /coco officer remove Name."):format(
+            CC.Print(("Officers: %s and up%s. Guild master: /zug officer add Name, /zug officer remove Name."):format(
                 CC.RankName(GS.OfficerRank() or CC.Ledger.Settings().officerRank or 1), #adm > 0 and (", plus " .. table.concat(adm, ", ")) or ""))
         end
     elseif cmd == "raidhelper" or cmd == "rh" then
@@ -124,7 +129,7 @@ SlashCmdList.COCONOMICS = function(msg)
         if rest:lower() == "now" then WK.Run(true)
         else
             local s = WK.Settings()
-            CC.Print(("Weekly decay: %s · reset %s %02d:00 · next %s · done this week: %s · /coco decay now to run it"):format(
+            CC.Print(("Weekly decay: %s · reset %s %02d:00 · next %s · done this week: %s · /zug decay now to run it"):format(
                 s.autoDecay and "on" or "off", WK.DAYS[s.resetDay], s.resetHour, date("%a %d %b %H:%M", WK.NextReset()),
                 tostring(WK.Currency() and WK.DoneThisWeek(WK.Currency()) or false)))
         end
@@ -133,6 +138,6 @@ SlashCmdList.COCONOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/coco · /coco test · /coco add [item] · /coco popup · /coco end · /coco history · /coco settings · /coco sync <name> · /coco import · /coco backup · /coco minimap · /coco check · /coco version · /coco report · /coco roster · /coco plan [search] · /coco me · /coco sr [item] · /coco wish [item] · /coco trade · /coco testsystem [system] · /coco update · /coco officer [add|remove Name] · /coco raidhelper · /coco setup · /coco assign · /coco gear · /coco invite [bench] · /coco discord [standings|loot|signups] · /coco decay [now]")
+        CC.Print("/zug · /zug test · /zug add [item] · /zug popup · /zug end · /zug history · /zug settings · /zug sync <name> · /zug import · /zug backup · /zug minimap · /zug check · /zug version · /zug report · /zug roster · /zug plan [search] · /zug me · /zug sr [item] · /zug wish [item] · /zug trade · /zug testsystem [system] · /zug update · /zug officer [add|remove Name] · /zug raidhelper · /zug setup · /zug assign · /zug gear · /zug invite [bench] · /zug discord [standings|loot|signups] · /zug decay [now]")
     end
 end

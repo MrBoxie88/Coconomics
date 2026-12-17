@@ -2,7 +2,7 @@ local _, CC = ...
 
 -- Addon messages: tables are packed into a string, cut into slices,
 -- queued so the server never throttles us, and glued back together.
-local PREFIX = "Coconomics"
+local PREFIX = "Coconomics"   -- the addon's old name: kept so every version, old and new, still talks to each other
 local SLICE = 230
 local GAP = 0.2
 
@@ -77,7 +77,7 @@ end
 ------------------------------------------------------------------------
 local queue, ticking, serial = {}, false, 0
 -- what I sent lately: my own messages come back from the server with my full name (surname
--- included), which is how Coconomics learns it
+-- included), which is how Zugnomics learns it
 local sentIds = {}
 
 local function sendOne(item)
@@ -106,6 +106,7 @@ end
 -- Group messages are handled here at once as well, so the sender's own window
 -- updates without waiting for the echo (and a solo test works with no group).
 function CC.Send(kind, data, channel, target)
+    if CC.dormant then return false end
     local payload = CC.Pack(data or {})
     local me = CC.Me()
     if channel ~= "WHISPER" then
@@ -225,7 +226,7 @@ f:SetScript("OnEvent", function(_, event, ...)
             elseif SendAddonMessage then pcall(SendAddonMessage, PREFIX, "ME~" .. myProbe, "WHISPER", me) end
         end
         CC:Fire("LOGIN")
-    else
+    elseif not CC.dormant then
         receive(...)
     end
 end)

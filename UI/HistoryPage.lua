@@ -113,9 +113,9 @@ local function build(page)
     end)
     sync:SetScript("OnClick", function()
         local t = UnitExists("target") and UnitIsPlayer("target") and CC.Short(UnitName("target"))
-        if t then CC:RequestHistory(t) else CC.Print("Target an officer and click again, or type /coco sync <name>.") end
+        if t then CC:RequestHistory(t) else CC.Print("Target an officer and click again, or type /zug sync <name>.") end
     end)
-    W.Tip(sync, "Sync from officer", "Target an officer with Coconomics and click to merge their award history into yours.")
+    W.Tip(sync, "Sync from officer", "Target an officer with Zugnomics and click to merge their award history into yours.")
 
     function page.refresh()
         local rows = {}

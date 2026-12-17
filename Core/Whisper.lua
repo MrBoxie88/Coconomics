@@ -1,12 +1,12 @@
 local _, CC = ...
 local L = CC.Ledger
 
--- Whisper commands, for raiders without Coconomics. They whisper the session owner (loot) or an officer
+-- Whisper commands, for raiders without Zugnomics. They whisper the session owner (loot) or an officer
 -- (points, sign-ups); the answer goes into the session as if they had clicked it, and they get a reply.
 local WH = {}
 CC.Whisper = WH
 
-local PREFIX = "[Coconomics] "
+local PREFIX = "[Zugnomics] "
 
 -- words people type, per answer key
 local WORDS = {
@@ -63,7 +63,7 @@ function WH.Parse(msg)
     local t = CC.Trim((msg or ""):lower()):gsub("%s+", " ")
     if t == "" or #t > 120 then return nil end
     t = t:gsub("^!", "")
-    if t == "help" or t == "coco" or t == "coconomics" or t == "commands" then return { k = "help" } end
+    if t == "help" or t == "zug" or t == "zugnomics" or t == "commands" then return { k = "help" } end
     if t == "loot" or t == "items" or t == "list" then return { k = "items" } end
     if t == "dkp" or t == "points" or t == "ep" or t == "gp" or t == "pr" or t == "epgp" or t == "standing" or t == "balance" then return { k = "points" } end
     if t == "pass all" or t == "all pass" or t == "passall" then return { k = "passall" } end
@@ -260,7 +260,7 @@ CC:On("SESSION", function()
         if #line == 3 or k == #parts then pcall(SendChatMessage, "Loot: " .. table.concat(line, "  "), ch); line = {} end
     end
     if from == 1 then
-        pcall(SendChatMessage, ("No Coconomics? Whisper %s: %s. 'help' for more."):format(CC.Me(), WH.Examples(s)), ch)
+        pcall(SendChatMessage, ("No Zugnomics? Whisper %s: %s. 'help' for more."):format(CC.Me(), WH.Examples(s)), ch)
     end
 end)
 

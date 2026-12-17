@@ -184,6 +184,7 @@ end
 
 -- an officer writes an entry: saved here, then sent to the guild
 function L.Write(fields)
+    if CC.dormant then return nil end
     if not L.CanEdit() then
         CC.Print("Only officers can change points.")
         return nil

@@ -63,7 +63,7 @@ function SR.Open(max, zone)
     r.list = {}
     r.t = time()
     local ch = CC.GroupChannel()
-    if ch then pcall(SendChatMessage, ("Soft reserves are open: %d per player. Reserve in Coconomics, or whisper me \"sr [item]\"."):format(r.max), ch) end
+    if ch then pcall(SendChatMessage, ("Soft reserves are open: %d per player. Reserve in Zugnomics, or whisper me \"sr [item]\"."):format(r.max), ch) end
     broadcast()
     CC:Fire("RESERVE")
 end
@@ -318,7 +318,7 @@ CC:On("COMM", function(kind, d, who, channel)
     end
 end)
 
-local function reply(to, text) pcall(SendChatMessage, "[Coconomics] " .. text, "WHISPER", nil, to) end
+local function reply(to, text) pcall(SendChatMessage, "[Zugnomics] " .. text, "WHISPER", nil, to) end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:RegisterEvent("CHAT_MSG_WHISPER")

@@ -41,7 +41,7 @@ local function answerButton(parent)
 end
 
 local function build()
-    local f = W.Window("CoconomicsPopup", 452, 400)
+    local f = W.Window("ZugnomicsPopup", 452, 400)
     frame = f
     f:DragBy(f)
 
@@ -112,7 +112,7 @@ local function build()
             b.fontSize = 11
             row.bidBtns[k] = b
         end
-        W.Tip(row.bidBtns[5], "Auto-bid", "Set the most you'll pay. Coconomics raises your bid by one step whenever someone outbids you, up to that.")
+        W.Tip(row.bidBtns[5], "Auto-bid", "Set the most you'll pay. Zugnomics raises your bid by one step whenever someone outbids you, up to that.")
         row.bidMsg = W.Text(row, 11, "dim")
         row.note = W.Input(row, 100, "Note to the council (optional) - Enter to send", function(text)
             if row.index then

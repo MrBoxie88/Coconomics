@@ -5,18 +5,18 @@ local C = CC.Consumables
 local V = CC.Version
 local GC = CC.GearCheck
 
--- Raid check: consumables, gear, and who runs which Coconomics version.
+-- Raid check: consumables, gear, and who runs which Zugnomics version.
 local frame
 local tab = "buffs"
 local refresh
 
 local STATE = {
     ok = { "Up to date", "mint" }, new = { "Newer", "lagoonText" }, old = { "Old version", "sunset" },
-    none = { "No Coconomics", "coral" }, wait = { "Asking…", "dim" }, offline = { "Offline", "mute" },
+    none = { "No Zugnomics", "coral" }, wait = { "Asking…", "dim" }, offline = { "Offline", "mute" },
 }
 
 local function build()
-    local f = W.Window("CoconomicsCheck", 760, 560)
+    local f = W.Window("ZugnomicsCheck", 760, 560)
     frame = f
     f:DragBy(f)
     local title = W.Text(f, 19, "text", "head"); title:SetPoint("TOPLEFT", 22, -20); title:SetText("Raid check")
@@ -38,7 +38,7 @@ local function build()
         if not ch then return end
         local miss = {}
         for _, r in ipairs(V.Rows()) do if r.state == "none" or r.state == "old" then miss[#miss + 1] = r.name end end
-        pcall(SendChatMessage, #miss > 0 and ("[Coconomics] Please install or update Coconomics (" .. CC.VERSION .. "): " .. table.concat(miss, ", ")) or "[Coconomics] Everyone has Coconomics " .. CC.VERSION .. ".", ch)
+        pcall(SendChatMessage, #miss > 0 and ("[Zugnomics] Please install or update Zugnomics (" .. CC.VERSION .. "): " .. table.concat(miss, ", ")) or "[Zugnomics] Everyone has Zugnomics " .. CC.VERSION .. ".", ch)
     end)
     f.reward = W.Button(f, "Reward prepared…", 150, 34, "sunset")
     f.reward:SetPoint("RIGHT", f.say, "LEFT", -8, 0)
@@ -152,16 +152,16 @@ refresh = function()
         local bad, seen = 0, 0
         for _, r in ipairs(rows) do if r.r then seen = seen + 1; if #r.r.missing > 0 then bad = bad + 1 end end end
         f.sub:SetText(GC.asked and ("%d of %d checked · %d missing enchants"):format(seen, #rows, bad) or "Not checked yet")
-        f.status:SetText("Coconomics users send their own enchants, resistances (F N Fr S A) and attunements. Everyone else is inspected for enchants when in range. Hover a row for attunements.")
+        f.status:SetText("Zugnomics users send their own enchants, resistances (F N Fr S A) and attunements. Everyone else is inspected for enchants when in range. Hover a row for attunements.")
         f.empty:SetText(#rows == 0 and "Join a group to check gear." or "")
     else
         local rows = V.Rows()
         f.vlist:SetData(rows)
         local have = 0
         for _, r in ipairs(rows) do if r.v then have = have + 1 end end
-        f.sub:SetText(("%d of %d have Coconomics · you have %s"):format(have, #rows, CC.VERSION))
+        f.sub:SetText(("%d of %d have Zugnomics · you have %s"):format(have, #rows, CC.VERSION))
         local missing = V.Missing()
-        f.status:SetText(missing > 0 and (W.Hex("coral") .. missing .. " without Coconomics.|r They can't answer loot, bid or reserve, and show as \"No addon\".") or "Everyone who answered is listed. Old versions still work, but update for the new features.")
+        f.status:SetText(missing > 0 and (W.Hex("coral") .. missing .. " without Zugnomics.|r They can't answer loot, bid or reserve, and show as \"No addon\".") or "Everyone who answered is listed. Old versions still work, but update for the new features.")
         f.empty:SetText(#rows == 0 and "Join a group to check versions." or "")
     end
 end
@@ -191,12 +191,12 @@ local function names(list, rows)
     return table.concat(out, ", ")
 end
 local function buildPopup()
-    local f = W.Window("CoconomicsReadyPopup", 420, 220)
+    local f = W.Window("ZugnomicsReadyPopup", 420, 220)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:DragBy(f)
     -- first time: under the ready check; after that, wherever it was dragged
-    if not CC.DB().windows.CoconomicsReadyPopup then f:ClearAllPoints(); f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
+    if not CC.DB().windows.ZugnomicsReadyPopup then f:ClearAllPoints(); f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
     f.title = W.Text(f, 16, "text", "head"); f.title:SetPoint("TOPLEFT", 18, -16)
     f.sub = W.Text(f, 11, "dim"); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
     local close = W.CloseButton(f); close:SetPoint("TOPRIGHT", -8, -8)

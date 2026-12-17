@@ -1,7 +1,7 @@
 # Push a tag (for example v0.7.1) and this builds the zip, makes a GitHub release
 # and uploads the same file to CurseForge.
 # For a GitHub-only release, make an annotated tag whose message has [skip curseforge]:
-#   git tag -a v0.7.1 -m "Coconomics 0.7.1 [skip curseforge]"
+#   git tag -a v0.7.1 -m "Zugnomics 0.7.1 [skip curseforge]"
 name: Release
 
 on:
@@ -21,10 +21,10 @@ jobs:
 
       - name: Check the tag matches the .toc version
         run: |
-          toc=$(grep -m1 '^## Version:' Coconomics.toc | sed 's/## Version: *//' | tr -d '\r')
+          toc=$(grep -m1 '^## Version:' Zugnomics.toc | sed 's/## Version: *//' | tr -d '\r')
           tag="${GITHUB_REF_NAME#v}"
           if [ "$toc" != "$tag" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME but Coconomics.toc says $toc. Change ## Version in both .toc files first."
+            echo "::error::Tag $GITHUB_REF_NAME but Zugnomics.toc says $toc. Change ## Version in both .toc files first."
             exit 1
           fi
 

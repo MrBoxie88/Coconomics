@@ -92,7 +92,7 @@ function DC.Awards(hours)
         end
     end
     out[#out + 1] = ""
-    out[#out + 1] = ("_%d item%s awarded with Coconomics_"):format(n, n == 1 and "" or "s")
+    out[#out + 1] = ("_%d item%s awarded with Zugnomics_"):format(n, n == 1 and "" or "s")
     return table.concat(out, "\n")
 end
 
@@ -124,7 +124,7 @@ function DC.SignUps(id)
         end
     end
     out[#out + 1] = ""
-    out[#out + 1] = "_Sign up in game with Coconomics, or whisper an officer: signup coming tank_"
+    out[#out + 1] = "_Sign up in game with Zugnomics, or whisper an officer: signup coming tank_"
     return table.concat(out, "\n")
 end
 

@@ -1,8 +1,8 @@
 local _, CC = ...
 local L = CC.Ledger
 
--- Raid-Helper events from Discord, brought in by the Coconomics Sync companion app.
--- It writes CoconomicsRaidHelper into Sync/RaidHelper.lua; we read it at login and on /reload.
+-- Raid-Helper events from Discord, brought in by the Zugnomics Sync companion app.
+-- It writes ZugnomicsRaidHelper into Sync/RaidHelper.lua; we read it at login and on /reload.
 -- An officer's client turns each event into a raid night and copies the sign-ups across, and
 -- the guild gets them the usual way.
 local RH = {}
@@ -18,7 +18,7 @@ local function sizeFor(title)
 end
 
 function RH.Data()
-    local d = CoconomicsRaidHelper
+    local d = ZugnomicsRaidHelper
     if type(d) ~= "table" or type(d.events) ~= "table" or not tonumber(d.at) then return nil end
     return d
 end
@@ -30,14 +30,14 @@ end
 
 function RH.Import(quiet)
     local data = RH.Data()
-    if not data then if not quiet then CC.Print("No Raid-Helper sync yet. Run Coconomics Sync on your PC, then /reload.") end return 0 end
+    if not data then if not quiet then CC.Print("No Raid-Helper sync yet. Run Zugnomics Sync on your PC, then /reload.") end return 0 end
     if not L.CanEdit() then
         if not quiet then CC.Print("Raid-Helper events are brought in by an officer's client.") end
         return 0
     end
     local SU = CC.SignUps
     local nights, people = 0, 0
-    -- nights posted in game that Coconomics Sync has put on Discord: link them first, so the
+    -- nights posted in game that Zugnomics Sync has put on Discord: link them first, so the
     -- events below find them and don't make a second night
     if type(data.created) == "table" then
         for eid, rhid in pairs(data.created) do
@@ -100,7 +100,7 @@ function RH.Status()
     return ("%d Raid-Helper event%s, synced %s"):format(n, n == 1 and "" or "s", CC.Ago and (date("%a %H:%M", data.at)) or "")
 end
 
--- what Coconomics Sync should do in Discord, saved with the addon's data on /reload and logout:
+-- what Zugnomics Sync should do in Discord, saved with the addon's data on /reload and logout:
 -- new nights I posted, and changes and deletes of nights that are on Discord
 local function clean(s) return (tostring(s or ""):gsub("[%c]", " ")) end
 function RH.Outbox()

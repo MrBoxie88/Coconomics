@@ -117,20 +117,20 @@ function R.Markdown(hours)
         add(table.concat(g.bench, ", "))
     end
     add()
-    add("_Coconomics " .. CC.VERSION .. "_")
+    add("_Zugnomics " .. CC.VERSION .. "_")
     return table.concat(lines, "\n"), g
 end
 
 function R.Show(hours)
     local text = R.Markdown(hours)
-    CC.W.CopyBox("End-of-night report", text, "Markdown: Ctrl+A, Ctrl+C, then paste into Discord or a wiki. The Coconomics bot posts it for you after the raid.")
+    CC.W.CopyBox("End-of-night report", text, "Markdown: Ctrl+A, Ctrl+C, then paste into Discord or a wiki. The Zugnomics bot posts it for you after the raid.")
 end
 
 ------------------------------------------------------------------------
--- the Coconomics bot (on an officer's PC) posts reports to Discord. They wait here, in the
+-- the Zugnomics bot (on an officer's PC) posts reports to Discord. They wait here, in the
 -- addon's saved data, until WoW saves it on /reload or logout.
 ------------------------------------------------------------------------
-local MARK = "@@COCO_REPORT %s@@"
+local MARK = "@@ZUG_REPORT %s@@"
 function R.Queue(hours, quiet)
     if not CC.Ledger.CanEdit() then if not quiet then CC.Print("Only officers send the night report to Discord.") end return false end
     local text, g = R.Markdown(hours)
@@ -145,7 +145,7 @@ function R.Queue(hours, quiet)
     for k, r in pairs(d.reports) do parts[#parts + 1] = MARK:format(k .. " " .. (r.t or 0)) .. "\n" .. r.text end
     table.sort(parts)
     d.reportOutbox = table.concat(parts, "\n")
-    if not quiet then CC.Print("Night report saved for Discord: the Coconomics bot posts it after your next /reload or logout.") end
+    if not quiet then CC.Print("Night report saved for Discord: the Zugnomics bot posts it after your next /reload or logout.") end
     return true
 end
 

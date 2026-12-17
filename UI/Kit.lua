@@ -1,11 +1,11 @@
 local _, CC = ...
 
--- Coconomics' own widgets: rounded boxes, buttons, pills, lists, switches.
+-- Zugnomics' own widgets: rounded boxes, buttons, pills, lists, switches.
 -- Colours and fonts come from the design canvas (Husk, Shell, Milk, Lagoon, Sunset, Crown, Coral).
 local W = {}
 CC.W = W
 
-local MEDIA = "Interface\\AddOns\\Coconomics\\Media\\"
+local MEDIA = "Interface\\AddOns\\Zugnomics\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 W.MEDIA = MEDIA
 
@@ -626,7 +626,7 @@ end
 local copy
 function W.CopyBox(title, text, hint)
     if not copy then
-        copy = W.Window("CoconomicsCopy", 560, 380)
+        copy = W.Window("ZugnomicsCopy", 560, 380)
         copy:SetFrameStrata("DIALOG")
         copy.title = W.Text(copy, 17, "text", "head")
         copy.title:SetPoint("TOPLEFT", 20, -18)
@@ -664,7 +664,7 @@ end
 local prompt
 function W.Prompt(title, label, value, okLabel, onOk)
     if not prompt then
-        prompt = W.Window("CoconomicsPrompt", 380, 176)
+        prompt = W.Window("ZugnomicsPrompt", 380, 176)
         prompt:SetFrameStrata("DIALOG")
         prompt:DragBy(prompt)
         prompt.title = W.Text(prompt, 17, "text", "head")
@@ -711,7 +711,7 @@ end
 local paste
 function W.Paste(title, hint, okLabel, onOk)
     if not paste then
-        paste = W.Window("CoconomicsPaste", 600, 420)
+        paste = W.Window("ZugnomicsPaste", 600, 420)
         paste:SetFrameStrata("DIALOG")
         paste:DragBy(paste)
         paste.title = W.Text(paste, 17, "text", "head")

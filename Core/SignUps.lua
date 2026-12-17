@@ -244,7 +244,7 @@ function SU.Answer(id, status, note)
     CC:Fire("SIGNUPS")
 end
 
--- an officer answers for someone without Coconomics (they whispered "signup coming")
+-- an officer answers for someone without Zugnomics (they whispered "signup coming")
 -- (also used by officers to move someone or change their role: their note stays)
 function SU.AnswerFor(id, name, status, class, role, note)
     local e = SU.Get(id)
@@ -367,7 +367,7 @@ CC:On("LOGIN", function()
         C_Timer.After(8, function()
             for _, e in ipairs(SU.List()) do
                 if not e.past and e.t < time() + 7 * 86400 and not SU.Mine(e) then
-                    CC.Print(("Sign up for |cff5fd3c2%s|r on %s: /coco signups"):format(e.title, date("%A %H:%M", e.t)))
+                    CC.Print(("Sign up for |cff5fd3c2%s|r on %s: /zug signups"):format(e.title, date("%A %H:%M", e.t)))
                     break
                 end
             end
