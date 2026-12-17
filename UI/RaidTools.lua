@@ -337,7 +337,7 @@ function CC.NightBar(page)
             for k2, ic in ipairs(c.icons) do
                 local it = x.items[k2]
                 if it and k2 <= fit then
-                    local tex = GetItemIcon and GetItemIcon(CC.ItemID(it.l) or 0)
+                    local tex = it.l and CC.ItemIcon(it.l)
                     ic:SetTexture(tex or 134400); ic:SetDesaturated(not it.w); ic:Show()
                 else
                     ic:Hide()

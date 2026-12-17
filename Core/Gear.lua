@@ -29,7 +29,9 @@ end
 function CC.ItemIcon(link)
     local icon = select(5, CC.ItemInfo(link))
     if icon then return icon end
-    if GetItemIcon and CC.ItemID(link) then return GetItemIcon(CC.ItemID(link)) end
+    local id = CC.ItemID(link)
+    if id and C_Item and C_Item.GetItemIconByID then local ic = C_Item.GetItemIconByID(id); if ic then return ic end end
+    if id and GetItemIcon then return GetItemIcon(id) end
     return 134400
 end
 

@@ -195,8 +195,12 @@ local function build(page)
         for slot, s in pairs(G.slots) do
             local item = g and g[slot]
             if item then
-                local name, _, q = GetItemInfo(item)
-                if not name then missingInfo = true end
+                local name, q = CC.ItemInfo(item)
+                if not name then
+                    missingInfo = true
+                    local id = CC.ItemID(item)
+                    if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+                end
                 s.icon:SetItem(item); s.empty:Hide()
                 s.icon.tex:Show()
                 local lv = RO.ItemLevel(item)

@@ -232,7 +232,7 @@ local function openPicker(id)
             end)
             row:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
             row:SetScript("OnClick", function(self) if self.data then SU.SetMine(picker.id, "sr", self.data.id); picker:Hide() end end)
-            row.getLink = function(self) return self.data and select(2, GetItemInfo(self.data.id)) end
+            row.getLink = function(self) local f = GetItemInfo or (C_Item and C_Item.GetItemInfo); return self.data and f and select(2, f(self.data.id)) end
         end, function(row, d)
             local name, quality = CC.ItemInfo(d.id)
             row.icon:SetItem("item:" .. d.id)

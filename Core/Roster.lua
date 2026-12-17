@@ -75,7 +75,7 @@ function RO.ItemLevel(link)
         local ok, x = pcall(C_Item.GetDetailedItemLevelInfo, link)
         if ok and tonumber(x) then return tonumber(x) end
     end
-    local _, _, _, x = GetItemInfo(link)
+    local _, _, x = CC.ItemInfo(link)
     return tonumber(x)
 end
 
