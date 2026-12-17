@@ -2,10 +2,10 @@ local _, CC = ...
 local W = CC.W
 local RO = CC.Roster
 
--- Roster: everyone in the guild. Pick someone to see their raid record, professions,
--- resistances, attunements and guild notes.
+-- Roster: the whole guild, the raid team first. Pick someone for their character sheet (gear),
+-- talents, and an overview (raid record, professions, attunements, notes).
 local selName
-local filter, sortBy, search = "online", "name", ""
+local filter, search, tab = "online", "", "gear"
 
 local function ago(t)
     if not t then return "never" end
@@ -15,52 +15,89 @@ local function ago(t)
     if d < 86400 then return math.floor(d / 3600) .. " h ago" end
     return math.floor(d / 86400 + 0.5) .. " days ago"
 end
-local function lastSeen(m)
-    if m.online then return m.zone and m.zone ~= "" and ("Online · " .. m.zone) or "Online" end
-    if not m.last then return "Offline" end
-    if m.last < 1 then return "Seen today" end
-    if m.last < 2 then return "Seen yesterday" end
-    return ("Seen %d days ago"):format(math.floor(m.last))
+local function seen(m)
+    if m.online then return "online" end
+    if not m.last then return "" end
+    if m.last < 1 then return "today" end
+    if m.last < 2 then return "yesterday" end
+    return ("%d days"):format(math.floor(m.last))
 end
 local function className(token)
     if not token then return "" end
     return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]) or (token:sub(1, 1) .. token:sub(2):lower())
 end
 
+-- the raid team: raided or signed up in the last four weeks
+local function raidTeam()
+    local out = {}
+    local since = time() - 28 * 86400
+    local SU = CC.SignUps
+    if SU and SU.List then
+        for _, e in ipairs(SU.List()) do
+            if (e.t or 0) >= since then for n, a in pairs(e.ans or {}) do if a.s ~= "absent" then out[n] = true end end end
+        end
+    end
+    return out
+end
+
+-- the character sheet: slot, side, place, and the art for an empty slot
+local SLOT_NAMES = { "HeadSlot", "NeckSlot", "ShoulderSlot", "ShirtSlot", "ChestSlot", "WaistSlot", "LegsSlot", "FeetSlot", "WristSlot",
+    "HandsSlot", "Finger0Slot", "Finger1Slot", "Trinket0Slot", "Trinket1Slot", "BackSlot", "MainHandSlot", "SecondaryHandSlot", "RangedSlot", "TabardSlot" }
+local SLOT_LABEL = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands", "Ring", "Ring", "Trinket", "Trinket",
+    "Back", "Main hand", "Off hand", "Ranged", "Tabard" }
+local LEFT_SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9 }
+local RIGHT_SLOTS = { 10, 6, 7, 8, 11, 12, 13, 14 }
+local BOTTOM_SLOTS = { 16, 17, 18 }
+local ENCHANTABLE = { [3] = true, [5] = true, [7] = true, [8] = true, [9] = true, [10] = true, [15] = true, [16] = true }
+local function emptyArt(slot)
+    if GetInventorySlotInfo then
+        local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_NAMES[slot])
+        if ok and tex then return tex end
+    end
+    return 136528
+end
+
 local function build(page)
-    local head = CC.PageHeader(page, "Roster", "Professions, attunements and raid records of everyone in the guild")
+    local P = {}
+    local head = CC.PageHeader(page, "Roster", "Gear, talents and raid records of everyone in the guild")
     local ask = head:AddRight(W.Button(page, "Ask for updates", 140, 36, "ghost"))
-    W.Tip(ask, "Ask for updates", "Everyone online with Zugnomics sends their profile again.")
+    W.Tip(ask, "Ask for updates", "Everyone online with Zugnomics sends their gear, talents and profile again.")
     ask:SetScript("OnClick", function() RO.AskAll(true); CC.Print("Asked the guild for fresh profiles.") end)
 
     ------------------------------------------------------------------
     -- the list
     ------------------------------------------------------------------
     local left = CreateFrame("Frame", nil, page)
-    left:SetPoint("TOPLEFT", 16, -84); left:SetPoint("BOTTOMLEFT", 16, 16); left:SetWidth(420)
-    local find = W.Input(left, 420, "Search names", nil, function(t) search = (t or ""):lower(); page.refresh() end)
+    left:SetPoint("TOPLEFT", 16, -84); left:SetPoint("BOTTOMLEFT", 16, 16); left:SetWidth(360)
+    local find = W.Input(left, 220, "Search names", nil, function(t) search = (t or ""):lower(); page.refresh() end)
     find:SetPoint("TOPLEFT", 0, 0)
-    local seg = W.Segmented(left, { { "online", "Online" }, { "raid", "Group" }, { "all", "All" } }, function(k) filter = k; page.refresh() end, 30)
-    seg:SetPoint("TOPLEFT", find, "BOTTOMLEFT", 0, -8)
-    local sortSeg = W.Segmented(left, { { "name", "A–Z" }, { "rank", "Rank" }, { "att", "Attend." } }, function(k) sortBy = k; page.refresh() end, 30)
-    sortSeg:SetPoint("TOPRIGHT", find, "BOTTOMRIGHT", 0, -8)
-    local cols = W.Columns(left, { { "Name", nil }, { "Lvl", 34, "CENTER" }, { "Rank", 96 }, { "Attend.", 56, "CENTER" } })
-    cols:SetPoint("TOPLEFT", 0, -84); cols:SetPoint("TOPRIGHT", 0, -84)
-    local list = W.List(left, 30, function(row)
+    local seg = W.Segmented(left, { { "online", "Online" }, { "all", "All" } }, function(k) filter = k; page.refresh() end, 34)
+    seg:SetPoint("TOPRIGHT", 0, 0); seg:SetWidth(132)
+    local cols = W.Columns(left, { { "Name", nil }, { "iLvl", 40, "CENTER" }, { "Rank", 90 }, { "Seen", 64, "RIGHT" } })
+    cols:SetPoint("TOPLEFT", 0, -46); cols:SetPoint("TOPRIGHT", 0, -46)
+    local list = W.List(left, 28, function(row)
         row.sel = W.Box(row, "raise", "border", 7); row.sel:Hide()
         row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
         row.dot = row:CreateTexture(nil, "ARTWORK"); row.dot:SetTexture(W.MEDIA .. "circle"); row.dot:SetSize(6, 6); row.dot:SetPoint("LEFT", 3, 0)
-        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 11, "sub", "body", "CENTER"), W.Text(row, 11, "sub"), W.Text(row, 12, "text", "mono", "CENTER") }
+        row.cap = W.Text(row, 10, "dim", "bold"); row.cap:SetPoint("BOTTOMLEFT", 4, 5)
+        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 11, "sub", "mono", "CENTER"), W.Text(row, 11, "sub"), W.Text(row, 10, "mute", "body", "RIGHT") }
         for _, c in ipairs(row.cells) do c:SetWordWrap(false) end
-        row:SetScript("OnClick", function(self) selName = self.data.name; page.refresh() end)
+        row:SetScript("OnClick", function(self) if self.data and self.data.name then selName = self.data.name; page.refresh() end end)
     end, function(row, m)
+        if m.header then
+            row.cap:SetText(m.header); row.cap:Show()
+            for _, c in ipairs(row.cells) do c:SetText("") end
+            row.dot:Hide(); row.sel:Hide(); row.line:Show()
+            return
+        end
+        row.cap:Hide(); row.dot:Show()
         cols:Layout(row, function(i) return row.cells[i] end)
         if m.name == selName then row.sel:Show() else row.sel:Hide() end
         row.dot:SetVertexColor(W.Color(m.online and "mint" or "mute"))
         row.cells[1]:SetText(CC.Colored(m.name, m.class))
-        row.cells[2]:SetText(m.lv and m.lv > 0 and m.lv or "")
+        row.cells[2]:SetText(m.p and m.p.il and string.format("%d", m.p.il) or (W.Hex("mute") .. "—|r"))
         row.cells[3]:SetText(m.rank or (W.Hex("mute") .. "Group|r"))
-        row.cells[4]:SetText(m.att and (m.att .. "%") or (W.Hex("mute") .. "—|r"))
+        row.cells[4]:SetText(seen(m))
     end)
     list:SetPoint("TOPLEFT", cols, "BOTTOMLEFT", 0, -4); list:SetPoint("BOTTOMRIGHT", 0, 22)
     local count = W.Text(left, 10, "mute"); count:SetPoint("BOTTOMLEFT", 2, 2)
@@ -71,6 +108,7 @@ local function build(page)
     local right = CreateFrame("Frame", nil, page)
     right:SetPoint("TOPLEFT", left, "TOPRIGHT", 14, 0); right:SetPoint("BOTTOMRIGHT", -16, 16)
     W.Box(right, "shell", "line", 12)
+    P.right = right
 
     local crest = CreateFrame("Frame", nil, right)
     crest:SetSize(52, 52); crest:SetPoint("TOPLEFT", 16, -14)
@@ -79,42 +117,327 @@ local function build(page)
     crest.inner:SetVertexColor(W.Color("deep"))
     crest.icon = crest:CreateTexture(nil, "OVERLAY"); crest.icon:SetPoint("TOPLEFT", 4, -4); crest.icon:SetPoint("BOTTOMRIGHT", -4, 4)
     local pname = W.Text(right, 22, "text", "head"); pname:SetPoint("TOPLEFT", crest, "TOPRIGHT", 12, -2)
-    local pline = W.Text(right, 12, "sub"); pline:SetPoint("TOPLEFT", pname, "BOTTOMLEFT", 0, -5); pline:SetPoint("RIGHT", -210, 0)
+    local pline = W.Text(right, 12, "sub"); pline:SetPoint("TOPLEFT", pname, "BOTTOMLEFT", 0, -5); pline:SetPoint("RIGHT", -200, 0)
     pline:SetWordWrap(false)
-    local psrc = W.Text(right, 10, "mute"); psrc:SetPoint("TOPLEFT", pline, "BOTTOMLEFT", 0, -4); psrc:SetPoint("RIGHT", -210, 0)
+    local psrc = W.Text(right, 10, "mute"); psrc:SetPoint("TOPLEFT", pline, "BOTTOMLEFT", 0, -4); psrc:SetPoint("RIGHT", -200, 0)
     psrc:SetWordWrap(false)
-    local bigA = W.Text(right, 26, "text", "head", "CENTER"); bigA:SetPoint("TOPRIGHT", -112, -12); bigA:SetWidth(96)
-    local capA = W.Text(right, 10, "dim", "body", "CENTER"); capA:SetPoint("TOP", bigA, "BOTTOM", 0, -2); capA:SetWidth(110)
-    local bigB = W.Text(right, 26, "text", "head", "CENTER"); bigB:SetPoint("TOPRIGHT", -14, -12); bigB:SetWidth(96)
-    local capB = W.Text(right, 10, "dim", "body", "CENTER"); capB:SetPoint("TOP", bigB, "BOTTOM", 0, -2); capB:SetWidth(96)
-    local rule = W.Line(right, "line"); rule:SetPoint("TOPLEFT", 16, -84); rule:SetPoint("TOPRIGHT", -16, -84)
+    local bigA = W.Text(right, 26, "text", "head", "CENTER"); bigA:SetPoint("TOPRIGHT", -106, -12); bigA:SetWidth(90)
+    local capA = W.Text(right, 10, "dim", "body", "CENTER"); capA:SetPoint("TOP", bigA, "BOTTOM", 0, -2); capA:SetWidth(100)
+    local bigB = W.Text(right, 26, "text", "head", "CENTER"); bigB:SetPoint("TOPRIGHT", -14, -12); bigB:SetWidth(90)
+    local capB = W.Text(right, 10, "dim", "body", "CENTER"); capB:SetPoint("TOP", bigB, "BOTTOM", 0, -2); capB:SetWidth(90)
+    local tabs = W.Segmented(right, { { "gear", "Gear" }, { "talents", "Talents" }, { "overview", "Overview" } }, function(k) tab = k; page.refresh() end, 32)
+    tabs:SetPoint("TOPLEFT", 16, -84); tabs:SetWidth(300)
+    local rule = W.Line(right, "line"); rule:SetPoint("TOPLEFT", 16, -126); rule:SetPoint("TOPRIGHT", -16, -126)
 
-    local prof = CreateFrame("Frame", nil, right)
-    prof:SetPoint("TOPLEFT", 20, -102); prof:SetPoint("BOTTOMRIGHT", -20, 12)
-    prof.blocks = {}
+    local body = {}
+    for _, k in ipairs({ "gear", "talents", "overview" }) do
+        local f = CreateFrame("Frame", nil, right)
+        f:SetPoint("TOPLEFT", 16, -136); f:SetPoint("BOTTOMRIGHT", -16, 12)
+        body[k] = f
+    end
+
+    ------------------------------------------------------------------
+    -- gear: the character sheet
+    ------------------------------------------------------------------
+    local G = body.gear
+    G.slots = {}
+    local function slotFrame(slot, side)
+        local s = CreateFrame("Frame", nil, G)
+        s:SetSize(210, 40)
+        s.icon = W.ItemIcon(s, 40)
+        s.empty = s.icon:CreateTexture(nil, "BACKGROUND"); s.empty:SetPoint("TOPLEFT", 3, -3); s.empty:SetPoint("BOTTOMRIGHT", -3, 3)
+        s.lv = W.Text(s.icon, 10, "text", "mono", "RIGHT", "OVERLAY"); s.lv:SetPoint("BOTTOMRIGHT", -3, 3)
+        s.lv:SetShadowColor(0, 0, 0, 1); s.lv:SetShadowOffset(1, -1)
+        s.n = W.Text(s, 12, "epic", "bold", side == "right" and "RIGHT" or "LEFT"); s.n:SetWordWrap(false)
+        s.d = W.Text(s, 10, "mute", "body", side == "right" and "RIGHT" or "LEFT"); s.d:SetWordWrap(false)
+        if side == "right" then
+            s.icon:SetPoint("RIGHT", 0, 0)
+            s.n:SetPoint("TOPRIGHT", s.icon, "TOPLEFT", -10, -3); s.n:SetPoint("LEFT", 0, 0)
+            s.d:SetPoint("TOPRIGHT", s.n, "BOTTOMRIGHT", 0, -3); s.d:SetPoint("LEFT", 0, 0)
+        elseif side == "left" then
+            s.icon:SetPoint("LEFT", 0, 0)
+            s.n:SetPoint("TOPLEFT", s.icon, "TOPRIGHT", 10, -3); s.n:SetPoint("RIGHT", 0, 0)
+            s.d:SetPoint("TOPLEFT", s.n, "BOTTOMLEFT", 0, -3); s.d:SetPoint("RIGHT", 0, 0)
+        else
+            s:SetSize(150, 40)
+            s.icon:SetPoint("LEFT", 0, 0)
+            s.n:SetPoint("TOPLEFT", s.icon, "TOPRIGHT", 8, -3); s.n:SetPoint("RIGHT", 0, 0)
+            s.d:SetPoint("TOPLEFT", s.n, "BOTTOMLEFT", 0, -3); s.d:SetPoint("RIGHT", 0, 0)
+        end
+        s.slot = slot
+        G.slots[slot] = s
+        return s
+    end
+    for k, slot in ipairs(LEFT_SLOTS) do slotFrame(slot, "left"):SetPoint("TOPLEFT", 0, -(k - 1) * 46) end
+    for k, slot in ipairs(RIGHT_SLOTS) do slotFrame(slot, "right"):SetPoint("TOPRIGHT", 0, -(k - 1) * 46) end
+    for k, slot in ipairs(BOTTOM_SLOTS) do
+        local s = slotFrame(slot, "bottom")
+        s:SetPoint("BOTTOM", G, "BOTTOM", (k - 2) * 160 + 20, 2)
+    end
+    -- the middle: the 3D character when they're close by, and the summary
+    local okM, model = pcall(CreateFrame, "DressUpModel", nil, G)
+    if okM and model then
+        model:SetPoint("TOP", 0, -6); model:SetSize(180, 270)
+        G.model = model
+    end
+    G.sum = W.Text(G, 26, "text", "head", "CENTER"); G.sum:SetPoint("BOTTOM", G, "BOTTOM", 0, 92)
+    G.sumCap = W.Text(G, 10, "dim", "body", "CENTER"); G.sumCap:SetPoint("TOP", G.sum, "BOTTOM", 0, -2); G.sumCap:SetWidth(180)
+    G.sumCap:SetWordWrap(true)
+    G.inspect = W.Button(G, "Inspect", 90, 28, "ghost"); G.inspect:SetPoint("BOTTOM", G, "BOTTOM", 0, 56)
+    G.inspect:SetScript("OnClick", function() if selName then RO.Inspect(selName) end end)
+    G.none = W.Text(G, 12, "mute", "body", "CENTER"); G.none:SetPoint("CENTER", 0, 40); G.none:SetWidth(200); G.none:SetWordWrap(true)
+
+    local waiting
+    local function fillGear(m)
+        local p = m.p
+        local g = p and p.g2
+        local missingInfo = false
+        for slot, s in pairs(G.slots) do
+            local item = g and g[slot]
+            if item then
+                local name, _, q = GetItemInfo(item)
+                if not name then missingInfo = true end
+                s.icon:SetItem(item); s.empty:Hide()
+                s.icon.tex:Show()
+                local lv = RO.ItemLevel(item)
+                s.lv:SetText(lv and lv > 1 and lv or "")
+                s.n:SetText(name or "…")
+                local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+                if c then s.n:SetTextColor(c.r, c.g, c.b) else s.n:SetTextColor(W.Color("text")) end
+                local ench = item:match("^item:%d+:(%d+)")
+                if ENCHANTABLE[slot] then
+                    s.d:SetText((ench and ench ~= "" and tonumber(ench) and tonumber(ench) > 0) and (W.Hex("mint") .. "Enchanted|r") or (W.Hex("coral") .. "No enchant|r"))
+                else
+                    s.d:SetText(SLOT_LABEL[slot])
+                end
+            else
+                s.icon:SetItem(nil); s.icon.link = nil
+                s.icon.tex:Hide(); s.empty:SetTexture(emptyArt(slot)); s.empty:Show()
+                s.icon.box:SetBorder("border", 1)
+                s.lv:SetText("")
+                s.n:SetText(""); s.d:SetText(g and SLOT_LABEL[slot] or "")
+            end
+        end
+        local u = CC.UnitFor(m.name)
+        local close = u and UnitIsVisible and UnitIsVisible(u)
+        if G.model then
+            if close then G.model:Show(); pcall(G.model.SetUnit, G.model, u) else G.model:Hide() end
+        end
+        G.sum:SetText(p and p.il and string.format("%.1f", p.il) or "")
+        G.sumCap:SetText(g and (("Item level · %s %s"):format(p.gsrc == "inspect" and "inspected" or "from Zugnomics", ago(p.gt or p.t))) or "")
+        G.inspect:SetShown(RO.CanInspect(m.name) and not (p and p.src == "addon" and g))
+        G.none:SetText(g and "" or (RO.CanInspect(m.name) and "No gear yet. Inspect them while they're close by." or
+            "No gear yet. It comes from their own Zugnomics when they log in, or inspect them when they're close by."))
+        if missingInfo and not waiting then
+            waiting = true
+            C_Timer.After(1, function() waiting = false; if tab == "gear" then page.refresh() end end)
+        end
+    end
+
+    ------------------------------------------------------------------
+    -- talents: three trees side by side
+    ------------------------------------------------------------------
+    local T = body.talents
+    T.trees = {}
+    local ICON, CSTEP, RSTEP = 30, 42, 40
+    for t = 1, 3 do
+        local f = CreateFrame("Frame", nil, T)
+        W.Box(f, "deep", "line", 10)
+        f.name = W.Text(f, 13, "text", "bold"); f.name:SetPoint("TOPLEFT", 12, -10)
+        f.pts = W.Text(f, 13, "sunset", "head", "RIGHT"); f.pts:SetPoint("TOPRIGHT", -12, -10)
+        f.nodes, f.lines = {}, {}
+        T.trees[t] = f
+    end
+    T.none = W.Text(T, 12, "mute", "body", "CENTER"); T.none:SetPoint("CENTER", 0, 20); T.none:SetWidth(360); T.none:SetWordWrap(true)
+    T.foot = W.Text(T, 10, "mute"); T.foot:SetPoint("BOTTOMLEFT", 2, 0)
+
+    local function node(f, k)
+        local b = f.nodes[k]
+        if b then return b end
+        b = CreateFrame("Button", nil, f)
+        b:SetSize(ICON, ICON)
+        b:SetFrameLevel(f:GetFrameLevel() + 3)
+        b.box = W.Box(b, "raise", "border", 5)
+        b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("TOPLEFT", 2, -2); b.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+        b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.rk = W.Text(b, 9, "text", "mono", "RIGHT", "OVERLAY"); b.rk:SetPoint("BOTTOMRIGHT", 4, -4)
+        b.rk:SetShadowColor(0, 0, 0, 1); b.rk:SetShadowOffset(1, -1)
+        b:SetScript("OnEnter", function(self)
+            if not self.spell or self.spell == 0 then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if not pcall(GameTooltip.SetSpellByID, GameTooltip, self.spell) then GameTooltip:SetText("Talent") end
+            GameTooltip:AddLine(("Rank %d/%d"):format(self.rank or 0, self.max or 1), 1, 0.82, 0)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.nodes[k] = b
+        return b
+    end
+    local function line(f, k)
+        local l = f.lines[k]
+        if l then return l end
+        if f.CreateLine then
+            local ok, x = pcall(f.CreateLine, f, nil, "BORDER")
+            if ok and x then l = x; l:SetThickness(2) end
+        end
+        if not l then l = f:CreateTexture(nil, "BORDER") end
+        l:SetColorTexture(1, 1, 1, 1)
+        f.lines[k] = l
+        return l
+    end
+    local function spellIcon(id)
+        if not id or id == 0 then return 134400 end
+        if C_Spell and C_Spell.GetSpellTexture then local ok, t = pcall(C_Spell.GetSpellTexture, id); if ok and t then return t end end
+        if GetSpellTexture then local ok, t = pcall(GetSpellTexture, id); if ok and t then return t end end
+        return 134400
+    end
+
+    local function fillTalents(m)
+        local tl = m.p and m.p.tl2
+        local w = (T:GetWidth() > 0 and T:GetWidth() or 640)
+        local tw = (w - 24) / 3
+        local total = 0
+        for t, f in ipairs(T.trees) do
+            local tr = tl and tl[t]
+            f:ClearAllPoints(); f:SetPoint("TOPLEFT", (t - 1) * (tw + 12), 0); f:SetSize(tw, 40 + 7 * RSTEP + 8)
+            f:SetShown(tr ~= nil)
+            if tr then
+                total = total + (tr.p or 0)
+                f.name:SetText(tr.n); f.pts:SetText(tr.p or 0)
+                local nodes = RO.TreeNodes(tr)
+                local left = (tw - (ICON + 3 * CSTEP)) / 2
+                local pos = {}
+                for k, n in ipairs(nodes) do
+                    local b = node(f, k)
+                    local x, y = left + (n.col - 1) * CSTEP, -(40 + (n.row - 1) * RSTEP)
+                    b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, y)
+                    pos[n.row .. "." .. n.col] = { x + ICON / 2, y - ICON / 2 }
+                    b.spell, b.rank, b.max = n.spell, n.rank, n.max
+                    b.tex:SetTexture(spellIcon(n.spell))
+                    b.tex:SetDesaturated(n.rank == 0)
+                    b.tex:SetAlpha(n.rank == 0 and 0.45 or 1)
+                    if n.rank >= n.max and n.rank > 0 then b.box:SetBorder("crown", 1)
+                    elseif n.rank > 0 then b.box:SetBorder("mint", 1)
+                    else b.box:SetBorder("border", 1) end
+                    b.rk:SetText(n.rank > 0 and (n.rank .. "/" .. n.max) or (W.Hex("mute") .. "0/" .. n.max .. "|r"))
+                    b:Show()
+                end
+                for k = #nodes + 1, #f.nodes do f.nodes[k]:Hide() end
+                -- the arrows between talents, as lines behind the icons
+                local li = 0
+                for _, n in ipairs(nodes) do
+                    local a = pos[n.row .. "." .. n.col]
+                    for _, to in ipairs(n.to) do
+                        local b2 = pos[to[1] .. "." .. to[2]]
+                        if a and b2 then
+                            li = li + 1
+                            local l = line(f, li)
+                            local lit = n.rank > 0
+                            l:SetVertexColor(W.Color(lit and "crown" or "border"))
+                            l:SetAlpha(lit and 0.9 or 0.6)
+                            if l.SetStartPoint then
+                                l:SetStartPoint("TOPLEFT", f, a[1], a[2]); l:SetEndPoint("TOPLEFT", f, b2[1], b2[2])
+                            else
+                                l:ClearAllPoints()
+                                l:SetPoint("TOPLEFT", f, "TOPLEFT", math.min(a[1], b2[1]) - 1, math.max(a[2], b2[2]) + 1)
+                                l:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", math.max(a[1], b2[1]) + 1, math.min(a[2], b2[2]) - 1)
+                            end
+                            l:Show()
+                        end
+                    end
+                end
+                for k = li + 1, #f.lines do f.lines[k]:Hide() end
+            end
+        end
+        T.none:SetText(tl and "" or "No talents yet. They come from the player's own Zugnomics (0.9.0 or newer) when they log in.")
+        T.foot:SetText(tl and ("%d points spent · from Zugnomics %s"):format(total, ago(m.p.t)) or "")
+    end
+
+    ------------------------------------------------------------------
+    -- overview
+    ------------------------------------------------------------------
+    local O = body.overview
+    O.blocks = {}
     local function block(title, col, y)
-        local cap = W.Text(prof, 10, "dim", "bold"); cap:SetText(title:upper())
-        local t = W.Text(prof, 12, "text"); t:SetJustifyH("LEFT"); t:SetJustifyV("TOP"); t:SetSpacing(4); t:SetWordWrap(true)
+        local cap = W.Text(O, 10, "dim", "bold"); cap:SetText(title:upper())
+        local t = W.Text(O, 12, "text"); t:SetJustifyH("LEFT"); t:SetJustifyV("TOP"); t:SetSpacing(4); t:SetWordWrap(true)
         t:SetPoint("TOPLEFT", cap, "BOTTOMLEFT", 0, -6)
-        prof.blocks[#prof.blocks + 1] = { cap = cap, t = t, col = col, y = y }
+        O.blocks[#O.blocks + 1] = { cap = cap, t = t, col = col, y = y }
         return t
     end
-    prof.raid = block("Raids (last 30 days)", 1, 0)
-    prof.prof = block("Professions", 2, 0)
-    prof.res = block("Resistances", 1, 150)
-    prof.att = block("Attunements", 2, 150)
-    prof.notes = block("Notes", 1, 260)
+    O.raid = block("Raids (last 30 days)", 1, 4)
+    O.prof = block("Professions", 2, 4)
+    O.res = block("Resistances", 1, 140)
+    O.att = block("Attunements", 2, 140)
+    O.notes = block("Notes", 1, 250)
     local function layout(self)
         local w = ((self:GetWidth() or 600) - 24) / 2
         for k, b in ipairs(self.blocks) do
             b.cap:ClearAllPoints(); b.cap:SetPoint("TOPLEFT", (b.col - 1) * (w + 24), -b.y)
-            b.t:SetWidth(k == 5 and (self:GetWidth() or 600) or w)
+            b.t:SetWidth(k == 5 and (self:GetWidth() or 600) - 4 or w)
         end
     end
-    prof:SetScript("OnSizeChanged", layout)
-    layout(prof)
+    O:SetScript("OnSizeChanged", layout)
+    layout(O)
+    -- notes officers can change, right here
+    local function rosterIndex(name)
+        for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
+            if CC.Short(GetGuildRosterInfo(i)) == name then return i end
+        end
+    end
+    local function can(fn)
+        local f = (C_GuildInfo and C_GuildInfo[fn]) or _G[fn]
+        if not f then return false end
+        local ok, r = pcall(f)
+        return ok and r and true or false
+    end
+    O.editNote = W.Button(O, "Edit note", 90, 26, "quiet"); O.editNote:SetPoint("TOPLEFT", 0, -340)
+    O.editOff = W.Button(O, "Edit officer note", 130, 26, "quiet"); O.editOff:SetPoint("LEFT", O.editNote, "RIGHT", 6, 0)
+    O.editNote:SetScript("OnClick", function()
+        local m = P.sel
+        local i = m and rosterIndex(m.name)
+        if not i then return end
+        W.Prompt("Guild note · " .. m.name, "Their public guild note.", m.note or "", "Save", function(v)
+            if GuildRosterSetPublicNote then GuildRosterSetPublicNote(i, v) end
+        end)
+    end)
+    O.editOff:SetScript("OnClick", function()
+        local m = P.sel
+        local i = m and rosterIndex(m.name)
+        if not i then return end
+        W.Prompt("Officer note · " .. m.name, "Only officers see this note.", m.onote or "", "Save", function(v)
+            if GuildRosterSetOfficerNote then GuildRosterSetOfficerNote(i, v) end
+        end)
+    end)
+
+    local function fillOverview(m, rec)
+        local p = m.p
+        local raid = {}
+        if rec.att then raid[#raid + 1] = ("Attendance %d%%%s"):format(rec.att, rec.total and (W.Hex("mute") .. (" (%d of %d)"):format(rec.there or 0, rec.total) .. "|r") or "") end
+        raid[#raid + 1] = ("Items won: %d"):format(rec.won30)
+        if rec.last then raid[#raid + 1] = "Last item: " .. (rec.last.l or "?") .. W.Hex("mute") .. " · " .. CC.Ago(rec.last.t) .. "|r" end
+        O.raid:SetText(table.concat(raid, "\n"))
+        O.prof:SetText(p and p.pr and #p.pr > 0 and table.concat(p.pr, "\n") or (W.Hex("mute") .. "Not shared|r"))
+        if p and p.rs then
+            local parts = {}
+            for _, x in ipairs(CC.GearCheck.RES) do parts[#parts + 1] = x[2] .. " " .. (p.rs[x[3]] or 0) end
+            O.res:SetText(table.concat(parts, "  ·  "))
+        else O.res:SetText(W.Hex("mute") .. "Not shared|r") end
+        if p and p.at then
+            local parts = {}
+            for _, a in ipairs(CC.GearCheck.ATT) do parts[#parts + 1] = a[2] .. ": " .. (p.at[a[1]] and (W.Hex("mint") .. "attuned|r") or (W.Hex("coral") .. "not attuned|r")) end
+            O.att:SetText(table.concat(parts, "\n"))
+        else O.att:SetText(W.Hex("mute") .. "Not shared|r") end
+        local notes = {}
+        notes[#notes + 1] = "Guild note: " .. ((m.note and m.note ~= "") and m.note or (W.Hex("mute") .. "none|r"))
+        if m.onote and m.onote ~= "" and (not CanViewOfficerNote or CanViewOfficerNote()) then notes[#notes + 1] = "Officer note: " .. m.onote end
+        O.notes:SetText(table.concat(notes, "\n"))
+        O.editNote:SetShown(m.guild and can("CanEditPublicNote"))
+        O.editOff:SetShown(m.guild and can("CanEditOfficerNote"))
+    end
 
     local function fillPlayer(m)
+        P.sel = m
         local p = m.p
         local r, g, b = CC.ClassColor(m.class)
         crest.ring:SetVertexColor(r or 0.6, g or 0.6, b or 0.6)
@@ -127,34 +450,15 @@ local function build(page)
         if p and p.r then bits[#bits + 1] = p.r end
         if m.class then bits[#bits + 1] = className(m.class) end
         if m.rank then bits[#bits + 1] = m.rank end
-        bits[#bits + 1] = m.guild and lastSeen(m) or "In your group"
+        bits[#bits + 1] = m.guild and (m.online and ("Online" .. (m.zone and m.zone ~= "" and (" · " .. m.zone) or "")) or ("Seen " .. seen(m))) or "In your group"
         pline:SetText(table.concat(bits, " · "))
-        psrc:SetText(p and (("Profile from %s · Zugnomics %s"):format(ago(p.t), p.v or "")) or "No profile yet: they share one when they log in with Zugnomics.")
-
+        psrc:SetText(p and p.src == "addon" and (("Profile from %s · Zugnomics %s"):format(ago(p.t), p.v or "")) or "No Zugnomics profile yet: they share one when they log in with Zugnomics.")
         local rec = m.rec or RO.Record(m.name)
-        bigA:SetText(rec.won30); capA:SetText("Items won · 30 days")
+        bigA:SetText(p and p.il and string.format("%d", p.il) or "—"); capA:SetText("Item level")
         bigB:SetText(rec.att and (rec.att .. "%") or "—"); capB:SetText("Attendance")
-
-        local raid = {}
-        if rec.att then raid[#raid + 1] = ("Attendance %d%%%s"):format(rec.att, rec.total and (W.Hex("mute") .. (" (%d of %d)"):format(rec.there or 0, rec.total) .. "|r") or "") end
-        raid[#raid + 1] = ("Items won: %d"):format(rec.won30)
-        if rec.last then raid[#raid + 1] = "Last item: " .. (rec.last.l or "?") .. W.Hex("mute") .. " · " .. CC.Ago(rec.last.t) .. "|r" end
-        prof.raid:SetText(table.concat(raid, "\n"))
-        prof.prof:SetText(p and p.pr and #p.pr > 0 and table.concat(p.pr, "\n") or (W.Hex("mute") .. "Not shared|r"))
-        if p and p.rs then
-            local parts = {}
-            for _, x in ipairs(CC.GearCheck.RES) do parts[#parts + 1] = x[2] .. " " .. (p.rs[x[3]] or 0) end
-            prof.res:SetText(table.concat(parts, "  ·  "))
-        else prof.res:SetText(W.Hex("mute") .. "Not shared|r") end
-        if p and p.at then
-            local parts = {}
-            for _, a in ipairs(CC.GearCheck.ATT) do parts[#parts + 1] = a[2] .. ": " .. (p.at[a[1]] and (W.Hex("mint") .. "attuned|r") or (W.Hex("coral") .. "not attuned|r")) end
-            prof.att:SetText(table.concat(parts, "\n"))
-        else prof.att:SetText(W.Hex("mute") .. "Not shared|r") end
-        local notes = {}
-        if m.note and m.note ~= "" then notes[#notes + 1] = "Guild note: " .. m.note end
-        if m.onote and m.onote ~= "" and (not CanViewOfficerNote or CanViewOfficerNote()) then notes[#notes + 1] = "Officer note: " .. m.onote end
-        prof.notes:SetText(#notes > 0 and table.concat(notes, "\n") or (W.Hex("mute") .. "None|r"))
+        tabs:Select(tab)
+        for k, f in pairs(body) do f:SetShown(k == tab) end
+        if tab == "gear" then fillGear(m) elseif tab == "talents" then fillTalents(m) else fillOverview(m, rec) end
     end
 
     function page.refresh()
@@ -164,35 +468,35 @@ local function build(page)
             if GuildRoster then GuildRoster() elseif C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
         end
         local all = RO.Members()
-        local rows = {}
+        local team = raidTeam()
+        local mine, rest = {}, {}
         for _, m in ipairs(all) do
-            local ok = (filter == "all") or (filter == "online" and m.online) or (filter == "raid" and m.inRaid)
+            local ok = (filter == "all") or m.online or m.name == selName
             if ok and search ~= "" and not m.name:lower():find(search, 1, true) then ok = false end
             if ok then
                 m.rec = RO.Record(m.name)
-                m.att = m.rec.att
-                rows[#rows + 1] = m
+                m.team = team[m.name] or (m.rec.att and m.rec.att > 0) or false
+                if m.team then mine[#mine + 1] = m else rest[#rest + 1] = m end
             end
         end
-        table.sort(rows, function(a, b)
-            if sortBy == "att" then
-                local x, y = a.att or -1, b.att or -1
-                if x ~= y then return x > y end
-            elseif sortBy == "rank" then
-                local x, y = a.ri or 99, b.ri or 99
-                if x ~= y then return x < y end
-            end
+        local function byName(a, b)
             if a.online ~= b.online then return a.online end
             return a.name < b.name
-        end)
-        seg:Select(filter); sortSeg:Select(sortBy)
+        end
+        table.sort(mine, byName); table.sort(rest, byName)
+        local rows = {}
+        if #mine > 0 then rows[#rows + 1] = { header = "RAID TEAM · " .. #mine } end
+        for _, m in ipairs(mine) do rows[#rows + 1] = m end
+        if #rest > 0 then rows[#rows + 1] = { header = "GUILD · " .. #rest } end
+        for _, m in ipairs(rest) do rows[#rows + 1] = m end
+        seg:Select(filter)
         list:SetData(rows)
         local shared = 0
-        for _, m in ipairs(all) do if m.p then shared = shared + 1 end end
-        count:SetText(("%d shown · %d of %d with Zugnomics"):format(#rows, shared, #all))
+        for _, m in ipairs(all) do if m.p and m.p.src == "addon" then shared = shared + 1 end end
+        count:SetText(("%d shown · %d of %d with Zugnomics"):format(#mine + #rest, shared, #all))
         local sel
         for _, m in ipairs(all) do if m.name == selName then sel = m end end
-        if not sel then sel = rows[1]; selName = sel and sel.name end
+        if not sel then sel = mine[1] or rest[1]; selName = sel and sel.name end
         right:SetShown(sel ~= nil)
         if sel then fillPlayer(sel) end
     end

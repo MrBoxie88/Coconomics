@@ -27,6 +27,150 @@ local function professions()
     return out
 end
 
+------------------------------------------------------------------------
+-- gear: every slot's item string, from your own character (measured on WoW Forever: links,
+-- item levels and icons all work; GetAverageItemLevel doesn't, so the average is worked out here)
+------------------------------------------------------------------------
+RO.SLOTS = 19
+local NO_ILVL = { [4] = true, [19] = true }   -- shirt and tabard
+
+local function itemString(link)
+    local s = type(link) == "string" and link:match("|H(item:[^|]+)|h") or (type(link) == "string" and link:match("^item:[%d:%-]+$") and link)
+    if not s then return nil end
+    return (s:gsub(":+$", ""))
+end
+RO.ItemString = itemString
+
+function RO.ItemLevel(link)
+    if not link then return nil end
+    if C_Item and C_Item.GetDetailedItemLevelInfo then
+        local ok, x = pcall(C_Item.GetDetailedItemLevelInfo, link)
+        if ok and tonumber(x) then return tonumber(x) end
+    end
+    local _, _, _, x = GetItemInfo(link)
+    return tonumber(x)
+end
+
+-- the gear on a unit: { [slot] = "item:..." } and the average item level
+function RO.GearOf(unit)
+    local g, sum, n = {}, 0, 0
+    for slot = 1, RO.SLOTS do
+        local ok, link = pcall(GetInventoryItemLink, unit, slot)
+        local s = ok and itemString(link)
+        if s then
+            g[slot] = s
+            local lv = not NO_ILVL[slot] and RO.ItemLevel(link)
+            if lv then sum = sum + lv; n = n + 1 end
+        end
+    end
+    if not next(g) then return nil end
+    return g, n > 0 and math.floor(sum / n * 10 + 0.5) / 10 or nil
+end
+
+------------------------------------------------------------------------
+-- talents: WoW Forever keeps the three classic trees in ONE trait tree (measured: one treeID,
+-- one talent tab, no sub-trees). The three trees sit side by side on it, four columns each,
+-- seven rows, so they are split by position. Only your own client knows your class's tree,
+-- so everyone sends their own.
+------------------------------------------------------------------------
+local TREE_NAMES = {
+    WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+    HUNTER = { "Beast Mastery", "Marksmanship", "Survival" }, ROGUE = { "Assassination", "Combat", "Subtlety" },
+    PRIEST = { "Discipline", "Holy", "Shadow" }, SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+    MAGE = { "Arcane", "Fire", "Frost" }, WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    DRUID = { "Balance", "Feral Combat", "Restoration" },
+}
+RO.TREE_NAMES = TREE_NAMES
+
+-- read my talents: { { n = tree name, p = points, s = "row,col,rank,max,spell,toRow.toCol/...;..." } x3 }
+function RO.MyTalents()
+    local CT, TR = C_ClassTalents, C_Traits
+    if not (CT and TR and CT.GetActiveConfigID and TR.GetConfigInfo and TR.GetTreeNodes and TR.GetNodeInfo) then return nil end
+    local ok, cfg = pcall(CT.GetActiveConfigID)
+    if not ok or not cfg then return nil end
+    local ok2, info = pcall(TR.GetConfigInfo, cfg)
+    if not ok2 or type(info) ~= "table" or type(info.treeIDs) ~= "table" or not info.treeIDs[1] then return nil end
+    local ok3, ids = pcall(TR.GetTreeNodes, info.treeIDs[1])
+    if not ok3 or type(ids) ~= "table" then return nil end
+    local nodes, byId, xs, ys = {}, {}, {}, {}
+    for _, id in ipairs(ids) do
+        local okN, nd = pcall(TR.GetNodeInfo, cfg, id)
+        if okN and type(nd) == "table" and nd.isVisible ~= false and tonumber(nd.posX) and tonumber(nd.posY) then
+            local entry = (type(nd.activeEntry) == "table" and nd.activeEntry.entryID) or (type(nd.entryIDs) == "table" and nd.entryIDs[1])
+            local spell = 0
+            if entry and TR.GetEntryInfo and TR.GetDefinitionInfo then
+                local okE, e = pcall(TR.GetEntryInfo, cfg, entry)
+                if okE and type(e) == "table" and e.definitionID then
+                    local okD, d = pcall(TR.GetDefinitionInfo, e.definitionID)
+                    if okD and type(d) == "table" then spell = tonumber(d.spellID) or tonumber(d.overriddenSpellID) or 0 end
+                end
+            end
+            local x, y = tonumber(nd.posX), tonumber(nd.posY)
+            local node = { id = id, x = x, y = y, rank = tonumber(nd.ranksPurchased) or 0, max = tonumber(nd.maxRanks) or 1, spell = spell, to = {} }
+            for _, e in ipairs(type(nd.visibleEdges) == "table" and nd.visibleEdges or {}) do
+                if type(e) == "table" and e.targetNode then node.to[#node.to + 1] = e.targetNode end
+            end
+            nodes[#nodes + 1] = node; byId[id] = node
+            xs[x] = true; ys[y] = true
+        end
+    end
+    if #nodes == 0 then return nil end
+    -- columns: the x positions, split into trees where the gap is much wider than between columns
+    local xl, yl = {}, {}
+    for x in pairs(xs) do xl[#xl + 1] = x end
+    for y in pairs(ys) do yl[#yl + 1] = y end
+    table.sort(xl); table.sort(yl)
+    local step = math.huge
+    for i = 2, #xl do step = math.min(step, xl[i] - xl[i - 1]) end
+    local treeOf, colOf, tree, col = {}, {}, 1, 0
+    for i, x in ipairs(xl) do
+        if i > 1 and xl[i] - xl[i - 1] > step * 1.8 then tree = tree + 1; col = 0 end
+        col = col + 1
+        treeOf[x], colOf[x] = tree, col
+    end
+    local ystep = math.huge
+    for i = 2, #yl do ystep = math.min(ystep, yl[i] - yl[i - 1]) end
+    if ystep == math.huge then ystep = 1 end
+    for _, n in ipairs(nodes) do
+        n.tree, n.col = treeOf[n.x], colOf[n.x]
+        n.row = math.floor((n.y - yl[1]) / ystep + 0.5) + 1
+    end
+    local class = select(2, UnitClass("player"))
+    local names = TREE_NAMES[class or ""] or {}
+    local out = {}
+    for t = 1, math.min(tree, 4) do out[t] = { n = names[t] or ("Tree " .. t), p = 0, list = {} } end
+    for _, n in ipairs(nodes) do
+        local tr = out[n.tree]
+        if tr then
+            tr.p = tr.p + n.rank
+            local to = {}
+            for _, id in ipairs(n.to) do
+                local m = byId[id]
+                if m and m.tree == n.tree then to[#to + 1] = m.row .. "." .. m.col end
+            end
+            tr.list[#tr.list + 1] = ("%d,%d,%d,%d,%d,%s"):format(n.row, n.col, n.rank, n.max, n.spell, table.concat(to, "/"))
+        end
+    end
+    local result = {}
+    for t, tr in ipairs(out) do result[t] = { n = tr.n, p = tr.p, s = table.concat(tr.list, ";") } end
+    return result
+end
+
+-- a tree's nodes back from what was sent
+function RO.TreeNodes(tr)
+    local out = {}
+    if type(tr) ~= "table" or type(tr.s) ~= "string" then return out end
+    for part in tr.s:gmatch("[^;]+") do
+        local r, c, rank, max, spell, to = part:match("^(%d+),(%d+),(%d+),(%d+),(%d+),?(.*)$")
+        if r then
+            local n = { row = tonumber(r), col = tonumber(c), rank = tonumber(rank), max = tonumber(max), spell = tonumber(spell), to = {} }
+            for tr2, tc in (to or ""):gmatch("(%d+)%.(%d+)") do n.to[#n.to + 1] = { tonumber(tr2), tonumber(tc) } end
+            out[#out + 1] = n
+        end
+    end
+    return out
+end
+
 function RO.Mine()
     local GC = CC.GearCheck
     return {
@@ -34,6 +178,8 @@ function RO.Mine()
         pr = professions(),
         rs = GC and GC.MyResists() or nil, at = GC and GC.MyAttunements() or nil,
         t = time(), src = "addon",
+        g2 = (RO.GearOf("player")), il = select(2, RO.GearOf("player")),
+        tl2 = RO.MyTalents(),
     }
 end
 
@@ -48,6 +194,24 @@ local function clean(d, who)
     if type(d.pr) == "table" then for i = 1, math.min(#d.pr, 8) do if type(d.pr[i]) == "string" then p.pr[#p.pr + 1] = d.pr[i]:sub(1, 40) end end end
     if type(d.rs) == "table" then p.rs = {}; for k, v in pairs(d.rs) do if type(k) == "string" and #k <= 3 then p.rs[k] = tonumber(v) end end end
     if type(d.at) == "table" then p.at = {}; for k, v in pairs(d.at) do if type(k) == "string" and #k <= 8 then p.at[k] = v == true end end end
+    if type(d.g2) == "table" then
+        p.g2 = {}
+        for slot = 1, RO.SLOTS do
+            local x = d.g2[slot] or d.g2[tostring(slot)]
+            if type(x) == "string" and #x <= 120 and x:match("^item:[%d:%-]+$") then p.g2[slot] = x end
+        end
+        p.gt = time()
+    end
+    p.il = tonumber(d.il)
+    if type(d.tl2) == "table" then
+        p.tl2 = {}
+        for t = 1, math.min(#d.tl2, 4) do
+            local tr = d.tl2[t]
+            if type(tr) == "table" and type(tr.s) == "string" and #tr.s <= 2000 and tr.s:match("^[%d,;%./]*$") then
+                p.tl2[t] = { n = type(tr.n) == "string" and tr.n:sub(1, 24) or ("Tree " .. t), p = tonumber(tr.p) or 0, s = tr.s }
+            end
+        end
+    end
     return p
 end
 
@@ -95,12 +259,46 @@ end)
 -- my professions changed: share a little later (changes come in bursts)
 ------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("SKILL_LINES_CHANGED")
+for _, e in ipairs({ "SKILL_LINES_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
 local pending
 ev:SetScript("OnEvent", function()
     if pending then return end
     pending = true
-    C_Timer.After(15, function() pending = false; RO.Share() end)
+    -- changes come in bursts (a new set of gear, a respec): share once they settle
+    C_Timer.After(15, function() pending = false; RO.Share(true) end)
+end)
+
+-- someone without Zugnomics, close by: their gear from an inspect
+local inspecting
+function RO.CanInspect(name)
+    local u = CC.UnitFor(name)
+    return u and u ~= "player" and CanInspect and CanInspect(u) and true or false
+end
+function RO.Inspect(name)
+    local u = CC.UnitFor(name)
+    if not (u and NotifyInspect and RO.CanInspect(name)) then CC.Print(name .. " has to be in your group and close by."); return end
+    if InCombatLockdown and InCombatLockdown() then CC.Print("Not in combat."); return end
+    inspecting = { name = name, unit = u, t = GetTime() }
+    pcall(NotifyInspect, u)
+end
+local iev = CreateFrame("Frame")
+pcall(iev.RegisterEvent, iev, "INSPECT_READY")
+iev:SetScript("OnEvent", function()
+    local q = inspecting
+    if not q or GetTime() - q.t > 10 then return end
+    inspecting = nil
+    C_Timer.After(0.3, function()
+        local g, il = RO.GearOf(q.unit)
+        if ClearInspectPlayer then pcall(ClearInspectPlayer) end
+        if not g then CC.Print("Couldn't read " .. q.name .. "'s gear. Try again a little closer."); return end
+        local p = RO.Data()[q.name] or { src = "inspect" }
+        p.g2, p.il, p.gt, p.gsrc = g, il, time(), "inspect"
+        p.t = p.t or time()
+        RO.Data()[q.name] = p
+        CC:Fire("ROSTER", q.name)
+    end)
 end)
 
 CC:On("LOGIN", function()
