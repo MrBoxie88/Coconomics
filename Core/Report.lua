@@ -49,7 +49,8 @@ function R.Markdown(hours)
     local g = R.Gather(hours)
     local lines = {}
     local function add(s) lines[#lines + 1] = s or "" end
-    local zone = g.zone
+    local ev, x = CC.RaidNight.TonightRaid()
+    local zone = (ev and ev.title) or (x and x.name) or g.zone
     if not zone or zone == "" then zone = g.bosses[1] and "Raid" or "Raid night" end
     local there = 0
     for _ in pairs(g.there) do there = there + 1 end
@@ -72,7 +73,8 @@ function R.Markdown(hours)
         add("|---|---|---|---|---|")
         for _, e in ipairs(g.loot) do
             local price = e.p and e.p > 0 and (e.p .. " " .. (e.cu == "gp" and "GP" or "DKP")) or "—"
-            add(("| %s | %s | %s | %s | %s |"):format(strip(e.l), e.w == CC.DISENCHANT and "Disenchanted" or e.w, e.rl or e.r or "", price, e.b or ""))
+            local how = (e.rl or e.r or "") .. (e.ro and (" · " .. e.ro .. (e.bo and (" +" .. e.bo .. " SR+") or "")) or "")
+            add(("| %s | %s | %s | %s | %s |"):format(strip(e.l), e.w == CC.DISENCHANT and "Disenchanted" or e.w, how, price, e.b or ""))
         end
     end
     add()
@@ -158,6 +160,14 @@ ev:SetScript("OnEvent", function(_, event)
     local inRaid = IsInRaid and IsInRaid() or false
     if (event == "PLAYER_LOGOUT" or (wasRaid and not inRaid)) and CC.DB().autoReport ~= false then
         pcall(R.Queue, 12, true)
+    end
+    -- the raid is over: mark the night done and show officers the report card
+    if event ~= "PLAYER_LOGOUT" and wasRaid and not inRaid then
+        local t = CC.RaidNight.Tonight()
+        if #(t.bosses or {}) > 0 and not t.ended then
+            CC.RaidNight.Note("ended", time())
+            if CC.Ledger.CanEdit() and CC.ShowReportCard then C_Timer.After(2, function() CC.ShowReportCard(12) end) end
+        end
     end
     wasRaid = inRaid
 end)

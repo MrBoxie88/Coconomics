@@ -387,7 +387,7 @@ function CC:Award(i, winner, price)
         return
     end
     local msg = { id = s.id, i = i, w = winner, r = resp, cl = c and c.c, v = CC.VoteCount(it, winner), of = #s.council, n = c and c.n,
-        cu = cur, p = cost }
+        cu = cur, p = cost, ro = c and c.roll, bo = (c and c.roll and CC.SRPlus) and CC.SRPlus.Bonus(winner, it.link) or nil }
     -- the ledger: the winner pays, and with zero-sum DKP the rest of the raid gets it.
     -- The entry ids go to the loot history, so the award can be undone or given to someone else.
     if cur and cost and cost > 0 and not s.test then
@@ -519,6 +519,7 @@ local function addHistory(s, it, i, msg)
         n = type(msg.n) == "string" and msg.n:sub(1, 120) or nil,
         p = tonumber(msg.p), cu = (msg.cu == "dkp" or msg.cu == "gp") and msg.cu or nil,
         le = type(msg.le) == "table" and msg.le or nil,
+        ro = tonumber(msg.ro), bo = tonumber(msg.bo) and tonumber(msg.bo) > 0 and tonumber(msg.bo) or nil,
     })
     while #h > 3000 do table.remove(h) end
     CC:Fire("HISTORY")

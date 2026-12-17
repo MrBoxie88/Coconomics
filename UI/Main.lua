@@ -28,7 +28,7 @@ function CC.PageShown(key)
 end
 -- labels that follow the system
 local function labelFor(key)
-    if key == "raids" then return CC.GuildSystem.UsesPoints() and (CC.DB().system == "dkp" and "Raids & DKP" or "Raids & EP") or "Raid nights" end
+    if key == "raids" then return "Raid night" end
     return PAGES[key].label
 end
 

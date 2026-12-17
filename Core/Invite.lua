@@ -71,6 +71,7 @@ function IV.SignUps(id, more)
     end
     -- a few at a time, so the server doesn't drop any
     for k, name in ipairs(list) do C_Timer.After((k - 1) * 0.3, function() invite(name) end) end
+    CC.RaidNight.Note("inv", { t = time(), n = #list, off = #skipped })
     CC.Print(("Inviting %d player%s%s."):format(#list, #list == 1 and "" or "s",
         #skipped > 0 and (" (offline: " .. table.concat(skipped, ", ") .. ")") or ""))
     return #list, skipped

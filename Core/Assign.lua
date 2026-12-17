@@ -69,6 +69,7 @@ function AS.Post(boss)
         C_Timer.After(k * 0.25, function() pcall(SendChatMessage, x.line:sub(1, 250), ch) end)
     end
     CC.SendGroup("AN", { b = boss, t = AS.Get(boss) })
+    CC.RaidNight.Note("asg", boss)
 end
 
 -- a whisper to each assigned player with just their jobs

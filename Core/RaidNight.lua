@@ -41,6 +41,24 @@ function RN.Tonight()
     return d.nights[k]
 end
 
+-- note a step of tonight's run sheet (invites, ready check, assignments, end of night)
+function RN.Note(key, value)
+    local t = RN.Tonight()
+    if key == "asg" then t.asg = t.asg or {}; t.asg[value] = time()
+    else t[key] = value end
+    CC:Fire("RAIDNIGHT")
+end
+-- tonight's raid: the one posted in Sign-ups for about now (and its loot table), else where I am
+function RN.TonightRaid()
+    local zone = GetInstanceInfo and GetInstanceInfo() or nil
+    local _, kind = GetInstanceInfo and GetInstanceInfo()
+    local SU = CC.SignUps
+    local e = SU and SU.TonightFor(kind == "raid" and zone or nil)
+    if not e and SU then e = SU.TonightFor(nil) end
+    local x = CC.Plans.Find(e and e.title or zone) or (kind == "raid" and CC.Plans.Find(zone)) or nil
+    return e, x
+end
+
 ------------------------------------------------------------------------
 -- which points, and who writes them
 ------------------------------------------------------------------------

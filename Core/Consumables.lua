@@ -131,6 +131,8 @@ ev:SetScript("OnEvent", function(_, event)
     if not (IsInRaid and IsInRaid()) or not (CC.CanLead() or L.CanEdit()) then return end
     C_Timer.After(1, function()
         local rows = C.Scan()
+        local flask, food = C.Missing(rows)
+        CC.RaidNight.Note("rc", { t = time(), flask = #flask, food = #food })
         if CC.ShowReadyPopup then CC.ShowReadyPopup(rows)
         else
             local flask, food = C.Missing(rows)
