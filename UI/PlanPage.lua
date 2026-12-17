@@ -388,7 +388,7 @@ local function build(page)
         row.a:SetWidth(half); row.b:SetWidth(half)
         fillCard(row.a, pair[1]); fillCard(row.b, pair[2])
     end, GAP)
-    grid:SetPoint("TOPLEFT", 24, -60); grid:SetPoint("BOTTOMRIGHT", -18, 16)
+    grid:SetPoint("TOPLEFT", 24, -80); grid:SetPoint("BOTTOMRIGHT", -18, 16)   -- below the search box and its hint line
     local empty = W.Text(body, 12, "mute", "body", "CENTER")
     empty:SetPoint("TOPLEFT", grid, "TOPLEFT", 20, -40); empty:SetPoint("RIGHT", grid, "RIGHT", -20, 0); empty:SetWordWrap(true)
     -- search every raid's loot by item, boss or player
