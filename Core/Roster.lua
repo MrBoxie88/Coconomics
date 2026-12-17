@@ -11,7 +11,21 @@ function RO.Data()
     d.roster = d.roster or {}
     return d.roster
 end
-function RO.Get(name) return name and RO.Data()[name] end
+-- a profile by name; the game leaves surnames out of some names, so "Rafa" finds "Rafa Boxie"
+-- (and the other way round) when only one player fits
+function RO.Get(name)
+    if not name then return nil end
+    local d = RO.Data()
+    if d[name] then return d[name] end
+    local found
+    for n, p in pairs(d) do
+        if CC.SameName(n, name) then
+            if found then return nil end
+            found = p
+        end
+    end
+    return found
+end
 
 -- professions and their skill, from the skills list
 local PROF = {}
@@ -329,7 +343,11 @@ function RO.Members()
         end
     end
     for _, u in ipairs(CC.GroupUnits()) do
-        local name = CC.Short(UnitName(u))
+        local name = u == "player" and CC.Me() or CC.Short(UnitName(u))
+        -- the game leaves the surname out here: someone already listed from the guild isn't new
+        if name and not seen[name] then
+            for n in pairs(seen) do if CC.SameName(n, name) then seen[name] = true; break end end
+        end
         if name and not seen[name] then
             seen[name] = true
             out[#out + 1] = { name = name, lv = UnitLevel(u), class = select(2, UnitClass(u)), online = UnitIsConnected and UnitIsConnected(u) or true, guild = false }
