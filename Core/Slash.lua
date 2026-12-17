@@ -118,6 +118,12 @@ SlashCmdList.ZUGNOMICS = function(msg)
         CC.OpenAssign(rest ~= "" and rest or nil)
     elseif cmd == "gear" then
         CC.OpenCheck("gear")
+    elseif cmd == "bench" then
+        CC.OpenBench()
+    elseif cmd == "kill" then
+        if rest == "" then CC.Print("/zug kill <boss name> saves a boss kill the addon missed.")
+        elseif not CC.Ledger.CanEdit() then CC.Print("Only officers can save boss kills.")
+        else CC.RaidNight.BossKill(rest, true) end
     elseif cmd == "invite" or cmd == "inv" then
         local SU = CC.SignUps
         local nxt
@@ -146,6 +152,6 @@ SlashCmdList.ZUGNOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/zug · /zug test · /zug add [item] · /zug popup · /zug end · /zug history · /zug settings · /zug sync <name> · /zug import · /zug backup · /zug minimap · /zug check · /zug version · /zug report · /zug roster · /zug signups [remind] · /zug plan [search] · /zug me · /zug sr [item] · /zug wish [item] · /zug trade · /zug testsystem [system] · /zug update · /zug officer [add|remove Name] · /zug raidhelper · /zug setup · /zug assign · /zug gear · /zug invite [bench] · /zug discord [standings|loot|signups] · /zug decay [now]")
+        CC.Print("/zug · /zug test · /zug add [item] · /zug popup · /zug end · /zug history · /zug settings · /zug sync <name> · /zug import · /zug backup · /zug minimap · /zug check · /zug version · /zug report · /zug roster · /zug signups [remind] · /zug plan [search] · /zug me · /zug sr [item] · /zug wish [item] · /zug trade · /zug testsystem [system] · /zug update · /zug officer [add|remove Name] · /zug raidhelper · /zug setup · /zug assign · /zug bench · /zug kill <boss> · /zug gear · /zug invite [bench] · /zug discord [standings|loot|signups] · /zug decay [now]")
     end
 end

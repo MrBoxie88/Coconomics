@@ -138,6 +138,7 @@ local function build(page)
     end)
     P.btnAdd:SetScript("OnReceiveDrag", addFromCursor)
     P.sysPill = head:AddRight(W.Pill(page, 11), 14)
+    P.tools = CC.RaidTools(page, 68)
 
     -- items rail
     local rail = CreateFrame("Frame", nil, page)
@@ -493,6 +494,14 @@ local function build(page)
         local s, p = CC.session, CC.pending
         local sysName = (s and not s.closed and SYS_NAME[modeOf(s)]) or (CC.SYSTEMS[CC.DB().system] or CC.SYSTEMS.council)[1]
         P.sysPill:Set(sysName, W.Color("sunset"))
+
+        -- raid tools and tonight's reserves sit on top; the session moves down under them
+        local band = P.tools:Refresh()
+        if band ~= P.band then
+            P.band = band
+            P.rail:ClearAllPoints(); P.rail:SetPoint("TOPLEFT", 0, -68 - band); P.rail:SetPoint("BOTTOMLEFT", 0, 0)
+            P.empty:ClearAllPoints(); P.empty:SetPoint("TOPLEFT", 0, -68 - band); P.empty:SetPoint("BOTTOMRIGHT")
+        end
 
         -- pending loot banner
         local showPending = p ~= nil and CC.CanLead()
