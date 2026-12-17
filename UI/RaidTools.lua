@@ -356,9 +356,8 @@ function CC.NightBar(page)
 end
 
 -- the session drops down into the bar
-local function fly(from, to)
-    if not (from and to and from.GetCenter and from.CreateAnimationGroup) then return end
-    local fx, fy = from:GetCenter()
+local function fly(from, fx, fy, to)
+    if not (from and to and from.CreateAnimationGroup) then return end
     local tx, ty = to:GetCenter()
     if not (fx and tx) then return end
     local g = CreateFrame("Frame", nil, UIParent)
@@ -383,7 +382,11 @@ CC:On("ENDED", function()
     local x = keep(CC.session)
     if not (x and bar and bar:IsVisible()) then return end
     local page = bar:GetParent()
+    local from = page.mid or page
+    -- where the session was, before the page clears it away
+    local fx, fy
+    if from:IsVisible() then fx, fy = from:GetCenter() end
     if page.refresh then page.refresh() end
     local c = bar.chips[#ended()]
-    if c and c:IsShown() then pcall(fly, page.mid or page, c) end
+    if c and c:IsShown() and fx then pcall(fly, from, fx, fy, c) end
 end)

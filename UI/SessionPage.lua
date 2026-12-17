@@ -528,8 +528,9 @@ local function build(page)
         end
         P.items:SetPoint("BOTTOMRIGHT", -8, trades > 0 and 76 or 16)
 
-        local hasSession = s ~= nil and #s.items > 0
-        P.rail:SetShown(hasSession or showPending)
+        -- an ended session has gone down into the tonight bar: the page is clear for the next boss
+        local hasSession = s ~= nil and not s.closed and #s.items > 0
+        P.rail:SetShown(hasSession or showPending or trades > 0)
         P.mid:SetShown(hasSession)
         P.empty:SetShown(not hasSession and not showPending)
         local owner = CC.AmOwner() and s and not s.closed
