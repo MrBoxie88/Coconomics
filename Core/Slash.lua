@@ -68,6 +68,14 @@ SlashCmdList.ZUGNOMICS = function(msg)
         CC.Report.Show(tonumber(rest) or 12)
     elseif cmd == "roster" then
         CC.Open("roster")
+    elseif cmd == "signups" or cmd == "signup" or cmd == "calendar" then
+        if rest:lower() == "remind" then
+            local d = CC.DB()
+            d.suRemind = d.suRemind == false and true or false
+            CC.Print(d.suRemind and "You'll be asked about unanswered raids when you log in." or "You won't be asked about unanswered raids at login.")
+        else
+            CC.OpenSignup(CC.SignUps.Next() and CC.SignUps.Next().id)
+        end
     elseif cmd == "plan" or cmd == "loot" then
         if rest ~= "" then CC.PlanSearch(rest) else CC.Open("plan") end
     elseif cmd == "me" or cmd == "stats" then
@@ -138,6 +146,6 @@ SlashCmdList.ZUGNOMICS = function(msg)
         d.minimap.hide = not d.minimap.hide
         CC.UpdateMinimap()
     else
-        CC.Print("/zug · /zug test · /zug add [item] · /zug popup · /zug end · /zug history · /zug settings · /zug sync <name> · /zug import · /zug backup · /zug minimap · /zug check · /zug version · /zug report · /zug roster · /zug plan [search] · /zug me · /zug sr [item] · /zug wish [item] · /zug trade · /zug testsystem [system] · /zug update · /zug officer [add|remove Name] · /zug raidhelper · /zug setup · /zug assign · /zug gear · /zug invite [bench] · /zug discord [standings|loot|signups] · /zug decay [now]")
+        CC.Print("/zug · /zug test · /zug add [item] · /zug popup · /zug end · /zug history · /zug settings · /zug sync <name> · /zug import · /zug backup · /zug minimap · /zug check · /zug version · /zug report · /zug roster · /zug signups [remind] · /zug plan [search] · /zug me · /zug sr [item] · /zug wish [item] · /zug trade · /zug testsystem [system] · /zug update · /zug officer [add|remove Name] · /zug raidhelper · /zug setup · /zug assign · /zug gear · /zug invite [bench] · /zug discord [standings|loot|signups] · /zug decay [now]")
     end
 end

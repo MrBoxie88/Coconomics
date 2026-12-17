@@ -44,6 +44,8 @@ UI\SessionPage.lua
 UI\StandingsPage.lua
 UI\LedgerPage.lua
 UI\RaidsPage.lua
+UI\SignUpsPage.lua
+UI\PostRaid.lua
 UI\RosterPage.lua
 UI\PlanPage.lua
 UI\StatsPage.lua

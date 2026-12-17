@@ -45,20 +45,23 @@ ev:SetScript("OnEvent", function(_, event, msg, sender)
     invite(who)
 end)
 
--- invite everyone who answered coming or late (bench too, when asked) for a raid night
-function IV.SignUps(id, withBench)
+-- invite everyone who's in for a raid night; with "more", the standby list too, in order (and the bench)
+function IV.SignUps(id, more)
     local SU = CC.SignUps
     local e = SU.Get(id)
     if not e then return 0 end
     if not canInvite() then CC.Print("Only the raid leader or an assistant can invite."); return 0 end
+    local lu = SU.Lineup(e)
+    local names = {}
+    for _, c in ipairs(lu.inn) do names[#names + 1] = c.name end
+    if more then
+        for _, c in ipairs(lu.sb) do names[#names + 1] = c.name end
+        for _, r in ipairs(SU.Names(e, "bench")) do names[#names + 1] = r.name end
+    end
     local list, skipped = {}, {}
-    local states = { "coming", "late" }
-    if withBench then states[#states + 1] = "bench" end
-    for _, st in ipairs(states) do
-        for _, r in ipairs(SU.Names(e, st)) do
-            if r.name ~= CC.Me() and not inGroup(r.name) then
-                if CC.GuildOnline(r.name) == false then skipped[#skipped + 1] = r.name else list[#list + 1] = r.name end
-            end
+    for _, name in ipairs(names) do
+        if name ~= CC.Me() and not inGroup(name) then
+            if CC.GuildOnline(name) == false then skipped[#skipped + 1] = name else list[#list + 1] = name end
         end
     end
     local total = (GetNumGroupMembers and GetNumGroupMembers() or 0) + #list
@@ -68,7 +71,7 @@ function IV.SignUps(id, withBench)
     end
     -- a few at a time, so the server doesn't drop any
     for k, name in ipairs(list) do C_Timer.After((k - 1) * 0.3, function() invite(name) end) end
-    CC.Print(("Inviting %d sign-up%s%s."):format(#list, #list == 1 and "" or "s",
+    CC.Print(("Inviting %d player%s%s."):format(#list, #list == 1 and "" or "s",
         #skipped > 0 and (" (offline: " .. table.concat(skipped, ", ") .. ")") or ""))
-    return #list
+    return #list, skipped
 end

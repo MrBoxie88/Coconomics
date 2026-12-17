@@ -62,6 +62,11 @@ function SR.Open(max, zone)
     r.zone = zone or (GetInstanceInfo and GetInstanceInfo()) or nil
     r.list = {}
     r.t = time()
+    -- items picked when signing up for tonight's raid
+    local night = CC.SignUps and CC.SignUps.TonightFor(r.zone)
+    local pre = 0
+    for name, ids in pairs(night and CC.SignUps.Reserves(night) or {}) do r.list[name] = ids; pre = pre + 1 end
+    if pre > 0 then CC.Print(("%d reserve%s picked at sign-up added."):format(pre, pre == 1 and "" or "s")) end
     local ch = CC.GroupChannel()
     if ch then pcall(SendChatMessage, ("Soft reserves are open: %d per player. Reserve in Zugnomics, or whisper me \"sr [item]\"."):format(r.max), ch) end
     broadcast()

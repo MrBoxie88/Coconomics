@@ -30,6 +30,41 @@ local function guessRole(class)
     if class == "PRIEST" then return "healer" end
     return "dps"
 end
+-- each class's three talent trees, and the role each one plays (Feral can tank or deal damage)
+SU.SPECS = {
+    WARRIOR = { { "Arms", "dps" }, { "Fury", "dps" }, { "Protection", "tank" } },
+    PALADIN = { { "Holy", "healer" }, { "Protection", "tank" }, { "Retribution", "dps" } },
+    HUNTER = { { "Beast Mastery", "dps" }, { "Marksmanship", "dps" }, { "Survival", "dps" } },
+    ROGUE = { { "Assassination", "dps" }, { "Combat", "dps" }, { "Subtlety", "dps" } },
+    PRIEST = { { "Discipline", "healer" }, { "Holy", "healer" }, { "Shadow", "dps" } },
+    SHAMAN = { { "Elemental", "dps" }, { "Enhancement", "dps" }, { "Restoration", "healer" } },
+    MAGE = { { "Arcane", "dps" }, { "Fire", "dps" }, { "Frost", "dps" } },
+    WARLOCK = { { "Affliction", "dps" }, { "Demonology", "dps" }, { "Destruction", "dps" } },
+    DRUID = { { "Balance", "dps" }, { "Feral (tank)", "tank" }, { "Feral (damage)", "dps" }, { "Restoration", "healer" } },
+}
+-- melee specs, for putting groups together
+SU.MELEE = { Arms = true, Fury = true, Protection = true, Retribution = true, Assassination = true, Combat = true, Subtlety = true,
+    Enhancement = true, ["Feral (tank)"] = true, ["Feral (damage)"] = true }
+local function cleanSpec(sp) return type(sp) == "string" and #sp <= 24 and sp:match("^[%w%s%(%)]+$") and sp or nil end
+SU.CleanSpec = cleanSpec
+function SU.MySpec()
+    local d = CC.DB()
+    d.mySpec = d.mySpec or {}
+    return d.mySpec[CC.Me()]
+end
+function SU.SetMySpec(spec)
+    local _, class = UnitClass("player")
+    for _, sp in ipairs(SU.SPECS[class or ""] or {}) do
+        if sp[1] == spec then
+            local d = CC.DB()
+            d.mySpec = d.mySpec or {}
+            d.mySpec[CC.Me()] = spec
+            SU.SetMyRole(sp[2])
+            return
+        end
+    end
+end
+
 function SU.MyRole()
     local d = CC.DB()
     d.myRole = d.myRole or {}
@@ -43,7 +78,7 @@ function SU.SetMyRole(r)
     -- already signed up for upcoming nights? they get the new role too
     for _, e in ipairs(SU.List()) do
         local a = not e.past and e.ans and e.ans[CC.Me()]
-        if a then SU.Answer(e.id, a.s, a.n) end
+        if a then SU.Answer(e.id, a.s) end
     end
     CC:Fire("SIGNUPS")
 end
@@ -86,7 +121,7 @@ function SU.Data()
     d.events[key] = d.events[key] or {}
     local list = d.events[key]
     -- forget nights older than two weeks
-    for id, e in pairs(list) do if (e.t or 0) < time() - 14 * 86400 then list[id] = nil end end
+    for id, e in pairs(list) do if (e.t or 0) < time() - 45 * 86400 then list[id] = nil end end
     -- one answer per player: an answer saved under a bare first name ("Ice", from a client that
     -- didn't know its surname yet) belongs to the one player with that first name and a surname
     local me, myBase = CC.Me(), CC.Short(UnitName("player"))
@@ -150,6 +185,58 @@ function SU.Names(e, status)
 end
 function SU.Mine(e) return e.ans and e.ans[CC.Me()] end
 
+-- the raids on one day (for the calendar), earliest first
+function SU.OnDay(y, m, d)
+    local from = time({ year = y, month = m, day = d, hour = 0, min = 0, sec = 0 })
+    local to = time({ year = y, month = m, day = d + 1, hour = 0, min = 0, sec = 0 })
+    local out = {}
+    for _, e in pairs(SU.Data()) do if not e.del and e.t >= from and e.t < to then out[#out + 1] = e end end
+    table.sort(out, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
+    return out
+end
+-- short raid names for the calendar ("Ony", "Hyjal"); two of the same raid on one day get 1 and 2
+SU.SHORT = { ["Onyxia's Lair"] = "Onyxia", ["Hyjal Summit"] = "Hyjal", ["Barrow Deeps"] = "Barrow" }
+function SU.Short(e) return SU.SHORT[e.title] or e.title end
+
+------------------------------------------------------------------------
+-- who's in and who's on standby: a raid never closes. The first players to say coming (or late)
+-- fill it, role by role, up to its size; everyone after waits on standby in sign-up order and
+-- moves up when someone drops out. Officers can put someone in or on standby by hand.
+------------------------------------------------------------------------
+function SU.Lineup(e)
+    local cand = {}
+    for name, a in pairs(e.ans or {}) do
+        if a.s == "coming" or a.s == "late" then
+            cand[#cand + 1] = { name = name, a = a, role = ROLE[a.ro] and a.ro or "dps", at = a.f or a.t or 0 }
+        end
+    end
+    table.sort(cand, function(x, y) if x.at ~= y.at then return x.at < y.at end return x.name < y.name end)
+    local size, tg = SU.Size(e), SU.Targets(e)
+    local inn, sb, where, count, n = {}, {}, {}, { tank = 0, healer = 0, dps = 0 }, 0
+    local function take(c) where[c.name] = "in"; inn[#inn + 1] = c; count[c.role] = count[c.role] + 1; n = n + 1 end
+    for _, c in ipairs(cand) do if c.a.p == "in" then take(c) end end
+    -- first by role, up to what each role needs
+    for _, c in ipairs(cand) do
+        if not where[c.name] and c.a.p ~= "sb" and n < size and count[c.role] < (tg[c.role] or 0) then take(c) end
+    end
+    -- then anyone, while there's room
+    for _, c in ipairs(cand) do
+        if not where[c.name] and c.a.p ~= "sb" and n < size then take(c) end
+    end
+    for _, c in ipairs(cand) do if not where[c.name] then where[c.name] = "sb"; sb[#sb + 1] = c end end
+    return { inn = inn, sb = sb, where = where, count = count, size = size, full = n >= size }
+end
+
+-- my other raids I said I'm coming to that start within three hours of this one
+function SU.Clashes(e)
+    local out = {}
+    for _, o in pairs(SU.Data()) do
+        local a = o ~= e and not o.del and o.ans and o.ans[CC.Me()]
+        if a and (a.s == "coming" or a.s == "late") and math.abs(o.t - e.t) < 3 * 3600 then out[#out + 1] = o end
+    end
+    return out
+end
+
 ------------------------------------------------------------------------
 -- "Fri 19:30", "tomorrow 20:00", "2026-12-12 19:30", "12/12 19:30", "19:30"
 ------------------------------------------------------------------------
@@ -191,16 +278,17 @@ end
 ------------------------------------------------------------------------
 -- officers: post and remove raid nights
 ------------------------------------------------------------------------
-local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg, sz = e.sz, rh = e.rh } end
+local function wire(e) return { id = e.id, t = e.t, ti = e.title, n = e.note, o = e.o, u = e.u, ans = e.ans, del = e.del, tg = e.tg, sz = e.sz, rh = e.rh, inv = e.inv } end
 
-function SU.Post(title, when, note, tg, size)
+function SU.Post(title, when, note, tg, size, inv)
     if not L.CanEdit() then CC.Print("Only officers can post raid nights."); return end
     local t = type(when) == "number" and when or SU.ParseWhen(when)
     if not t then CC.Print("Couldn't read that date. Try \"Fri 19:30\" or \"2026-12-12 19:30\"."); return end
     -- "Onyxia's Lair (2/8/30)": role targets for this night
     tg = tg or SU.ParseTargets(title or "")
     title = (title or ""):gsub("%s*%(%s*%d+%s*/%s*%d+%s*/%s*%d+%s*%)", "")
-    local e = { id = CC.Me() .. "-" .. time() .. "-" .. math.random(100, 999), t = t, title = CC.Trim(title or ""), note = note, o = CC.Me(), u = time(), ans = {}, tg = tg, sz = tonumber(size) }
+    note = note and CC.Trim(note) ~= "" and CC.Trim(note):sub(1, 200) or nil
+    local e = { id = CC.Me() .. "-" .. time() .. "-" .. math.random(100, 999), t = t, title = CC.Trim(title or ""), note = note, o = CC.Me(), u = time(), ans = {}, tg = tg, sz = tonumber(size), inv = tonumber(inv) }
     if e.title == "" then e.title = "Raid" end
     SU.Data()[e.id] = e
     CC.Send("EV", { e = wire(e) }, "GUILD")
@@ -208,7 +296,7 @@ function SU.Post(title, when, note, tg, size)
     return e
 end
 -- change a night's name, day and time, roles or size; answers stay
-function SU.Edit(id, title, t, tg, size)
+function SU.Edit(id, title, t, tg, size, note, inv)
     local e = SU.Get(id)
     if not e then return end
     if not L.CanEdit() then CC.Print("Only officers can change raid nights."); return end
@@ -217,6 +305,8 @@ function SU.Edit(id, title, t, tg, size)
     e.t = tonumber(t) or e.t
     if type(tg) == "table" then e.tg = { tank = tg.tank or 0, healer = tg.healer or 0, dps = tg.dps or 0 } end
     e.sz = tonumber(size) or e.sz
+    if note ~= nil then note = CC.Trim(note); e.note = note ~= "" and note:sub(1, 200) or nil end
+    if inv ~= nil then e.inv = tonumber(inv) end
     e.u = math.max(time(), (e.u or 0) + 1)
     CC.Send("EV", { e = wire(e) }, "GUILD")
     CC:Fire("SIGNUPS")
@@ -233,29 +323,69 @@ end
 ------------------------------------------------------------------------
 -- everyone: answer
 ------------------------------------------------------------------------
+-- my note and soft reserve for a raid I haven't answered yet: kept until I answer
+local function pending(id)
+    local d = CC.DB()
+    d.suPending = d.suPending or {}
+    d.suPending[id] = d.suPending[id] or {}
+    return d.suPending[id]
+end
+local function send(id, name, a, forName)
+    CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, ro = a.ro, sp = a.sp, sr = a.sr, f = forName, fi = a.f, p = a.p, x = a.x }, "GUILD")
+end
 function SU.Answer(id, status, note)
     local e = SU.Get(id)
     if not e or not VALID[status] then return end
     e.ans = e.ans or {}
+    local had = e.ans[CC.Me()]
+    local pend = pending(id)
     local _, class = UnitClass("player")
-    local a = { s = status, c = class, t = time(), n = note and note ~= "" and note:sub(1, 80) or nil, ro = SU.MyRole() }
+    local a = { s = status, c = class, t = math.max(time(), (had and had.t or 0) + 1), ro = SU.MyRole(), sp = SU.MySpec() }
+    if note ~= nil then a.n = CC.Trim(note) ~= "" and CC.Trim(note):sub(1, 80) or nil else a.n = (had and had.n) or pend.n end
+    if had then a.sr = had.sr else a.sr = pend.sr end
+    -- my place in line: from the first time I said coming, kept while I stay coming or late
+    if status == "coming" or status == "late" then
+        a.f = (had and (had.s == "coming" or had.s == "late") and had.f) or a.t
+        a.p = had and had.p
+    end
     e.ans[CC.Me()] = a
-    CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, ro = a.ro }, "GUILD")
+    CC.DB().suPending[id] = nil
+    send(id, CC.Me(), a)
     CC:Fire("SIGNUPS")
 end
+-- my note or soft reserve for a raid: saved with my answer (or until I answer)
+function SU.SetMine(id, field, value)
+    local e = SU.Get(id)
+    if not e or (field ~= "n" and field ~= "sr") then return end
+    if field == "n" then value = value and CC.Trim(value) ~= "" and CC.Trim(value):sub(1, 80) or nil end
+    if field == "sr" then value = tonumber(value) end
+    local a = e.ans and e.ans[CC.Me()]
+    if not a then pending(id)[field] = value; CC:Fire("SIGNUPS"); return end
+    a[field] = value
+    a.t = math.max(time(), (a.t or 0) + 1)
+    send(id, CC.Me(), a)
+    CC:Fire("SIGNUPS")
+end
+function SU.Pending(id) local d = CC.DB(); return d.suPending and d.suPending[id] or {} end
 
 -- an officer answers for someone without Zugnomics (they whispered "signup coming")
 -- (also used by officers to move someone or change their role: their note stays)
-function SU.AnswerFor(id, name, status, class, role, note)
+function SU.AnswerFor(id, name, status, class, role, note, pin)
     local e = SU.Get(id)
     if not e or not VALID[status] or not L.CanEdit() then return false end
     e.ans = e.ans or {}
     local had = e.ans[name]
     class = class or (had and had.c) or CC.ClassOf(name)
     role = ROLE[role] and role or (had and had.ro) or guessRole(class)
-    local a = { s = status, c = class, t = math.max(time(), (had and had.t or 0) + 1), n = note or (had and had.n) or "by whisper", ro = role }
+    local t = math.max(time(), (had and had.t or 0) + 1)
+    local a = { s = status, c = class, t = t, n = note or (had and had.n) or "by whisper", ro = role,
+        sp = had and had.sp, sr = had and had.sr, x = (not had or had.x) and true or nil }
+    if status == "coming" or status == "late" then
+        a.f = (had and (had.s == "coming" or had.s == "late") and had.f) or t
+        if pin == false then a.p = nil elseif pin then a.p = pin else a.p = had and had.p end
+    end
     e.ans[name] = a
-    CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, f = name, ro = a.ro }, "GUILD")
+    send(id, name, a, name)
     CC:Fire("SIGNUPS")
     return true
 end
@@ -267,21 +397,7 @@ end
 ------------------------------------------------------------------------
 -- after sign-ups: groups and the bench
 ------------------------------------------------------------------------
-function SU.ToGroups(id)
-    local e = SU.Get(id)
-    if not e then return end
-    local G = CC.Groups
-    local s = G.New(e.title .. " · " .. date("%a %d %b", e.t))
-    local names = {}
-    for _, st in ipairs({ "coming", "late" }) do for _, r in ipairs(SU.Names(e, st)) do names[#names + 1] = r.name end end
-    for k, n in ipairs(names) do
-        local g = math.floor((k - 1) / 5) + 1
-        if g <= 8 then s.groups[g][#s.groups[g] + 1] = n end
-    end
-    G.Save(s, s.name)
-    CC.Print(("Made a group setup with %d sign-up%s."):format(math.min(40, #names), #names == 1 and "" or "s"))
-    return s
-end
+function SU.ToGroups(id) return SU.MakeGroups(id) end
 function SU.ToBench(id)
     local e = SU.Get(id)
     if not (e and L.CanEdit()) then return 0 end
@@ -293,6 +409,11 @@ end
 ------------------------------------------------------------------------
 -- comms
 ------------------------------------------------------------------------
+-- an answer from another client, checked
+function SU.CleanAnswer(a, t)
+    return { s = a.s, c = type(a.c) == "string" and a.c:sub(1, 12) or nil, t = tonumber(t or a.t) or 0, n = type(a.n) == "string" and a.n:sub(1, 80) or nil,
+        ro = ROLE[a.ro] and a.ro or nil, sp = cleanSpec(a.sp), sr = tonumber(a.sr), f = tonumber(a.f), p = (a.p == "in" or a.p == "sb") and a.p or nil, x = a.x == true or nil }
+end
 local function merge(w, who)
     if type(w) ~= "table" or type(w.id) ~= "string" or not tonumber(w.t) then return end
     local list = SU.Data()
@@ -312,6 +433,8 @@ local function merge(w, who)
         local sz = tonumber(w.sz)
         if sz and sz >= 5 and sz <= 40 then e.sz = sz end
         if type(w.rh) == "string" and #w.rh <= 40 then e.rh = w.rh end
+        local inv = tonumber(w.inv)
+        e.inv = inv and inv >= 0 and inv <= 120 and inv or nil
     end
     if type(w.ans) == "table" then
         for name, a in pairs(w.ans) do
@@ -319,7 +442,7 @@ local function merge(w, who)
             if name and type(a) == "table" and VALID[a.s] then
                 local have = e.ans[name]
                 if not have or (tonumber(a.t) or 0) > (have.t or 0) then
-                    e.ans[name] = { s = a.s, c = type(a.c) == "string" and a.c or nil, t = tonumber(a.t) or 0, n = type(a.n) == "string" and a.n:sub(1, 80) or nil, ro = ROLE[a.ro] and a.ro or nil }
+                    e.ans[name] = SU.CleanAnswer(a)
                 end
             end
         end
@@ -343,7 +466,10 @@ CC:On("COMM", function(kind, d, who, channel)
         if e and VALID[d.s] then
             local have = e.ans[who]
             if not have or (tonumber(d.t) or 0) >= (have.t or 0) then
-                e.ans[who] = { s = d.s, c = type(d.c) == "string" and d.c or nil, t = tonumber(d.t) or time(), n = type(d.n) == "string" and d.n:sub(1, 80) or nil, ro = ROLE[d.ro] and d.ro or nil }
+                local a = SU.CleanAnswer({ s = d.s, c = d.c, t = d.t, n = d.n, ro = d.ro, sp = d.sp, sr = d.sr, f = d.fi, p = d.p, x = d.x }, tonumber(d.t) or time())
+                -- only officers put someone in or on standby by hand
+                if not (type(d.f) == "string" and d.f ~= "") then a.p, a.x = have and have.p, nil end
+                e.ans[who] = a
                 CC:Fire("SIGNUPS")
             end
         end
@@ -359,18 +485,148 @@ CC:On("COMM", function(kind, d, who, channel)
     end
 end)
 
--- after login: catch up, and remind about nights I haven't answered
+-- raids in the next week I haven't answered
+function SU.Unanswered()
+    local out = {}
+    for _, e in pairs(SU.Data()) do
+        if not e.del and e.t > time() and e.t < time() + 7 * 86400 and not SU.Mine(e) then out[#out + 1] = e end
+    end
+    table.sort(out, function(a, b) return a.t < b.t end)
+    return out
+end
+
+-- after login: catch up, then ask about raids I haven't answered
 CC:On("MYNAME", function() CC:Fire("SIGNUPS") end)
 CC:On("LOGIN", function()
     C_Timer.After(12, function()
         if IsInGuild and IsInGuild() then CC.Send("EQ", {}, "GUILD") end
-        C_Timer.After(8, function()
-            for _, e in ipairs(SU.List()) do
-                if not e.past and e.t < time() + 7 * 86400 and not SU.Mine(e) then
-                    CC.Print(("Sign up for |cff5fd3c2%s|r on %s: /zug signups"):format(e.title, date("%A %H:%M", e.t)))
-                    break
-                end
-            end
+        C_Timer.After(10, function()
+            if CC.DB().suRemind == false then return end
+            local list = SU.Unanswered()
+            if #list > 0 and CC.ShowSignupReminder then CC.ShowSignupReminder(list) end
         end)
     end)
 end)
+
+------------------------------------------------------------------------
+-- moving up from standby: my own Zugnomics tells me; the officer who posted the raid whispers
+-- the players an officer signed up by hand (they don't have the addon)
+------------------------------------------------------------------------
+local seen = {}
+local function watch()
+    for _, e in pairs(SU.Data()) do
+        if not e.del and e.t > time() - 3600 then
+            local lu = SU.Lineup(e)
+            local before = seen[e.id]
+            if before then
+                for name, w in pairs(lu.where) do
+                    if w == "in" and before[name] == "sb" then
+                        local when = date("%a ", e.t) .. (CC.Clock and CC.Clock(e.t) or date("%H:%M", e.t))
+                        if name == CC.Me() then
+                            CC.Print(("|cffa9d98bYou're in|r for %s on %s: a spot opened up."):format(e.title, when))
+                            if PlaySound and SOUNDKIT and SOUNDKIT.READY_CHECK then pcall(PlaySound, SOUNDKIT.READY_CHECK) end
+                        elseif e.o == CC.Me() and e.ans[name] and e.ans[name].x then
+                            pcall(SendChatMessage, ("[Zugnomics] A spot opened up: you're in for %s on %s."):format(e.title, when), "WHISPER", nil, name)
+                        end
+                    end
+                end
+            end
+            seen[e.id] = lu.where
+        end
+    end
+end
+local watching
+CC:On("SIGNUPS", function()
+    if watching then return end
+    watching = true
+    C_Timer.After(1, function() watching = false; watch() end)
+end)
+
+------------------------------------------------------------------------
+-- officers: whisper everyone online who hasn't answered (once every 10 minutes per raid)
+------------------------------------------------------------------------
+local reminded = {}
+function SU.NoAnswerOnline(e)
+    local out = {}
+    local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+    for i = 1, n do
+        local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+        name = CC.Short(name)
+        if name and online and name ~= CC.Me() and not (e.ans and e.ans[name]) then out[#out + 1] = name end
+    end
+    table.sort(out)
+    return out
+end
+function SU.Remind(id)
+    local e = SU.Get(id)
+    if not (e and L.CanEdit()) then return 0 end
+    if reminded[id] and GetTime() - reminded[id] < 600 then CC.Print("Already reminded for this raid in the last 10 minutes."); return 0 end
+    reminded[id] = GetTime()
+    local list = SU.NoAnswerOnline(e)
+    local msg = ("[Zugnomics] Sign up for %s on %s: /zug signups, or whisper me \"signup coming\" (or late, tentative, bench, absent)."):format(e.title, date("%A ", e.t) .. (CC.Clock and CC.Clock(e.t) or date("%H:%M", e.t)))
+    for k, name in ipairs(list) do
+        if k > 40 then break end
+        C_Timer.After((k - 1) * 0.4, function() pcall(SendChatMessage, msg, "WHISPER", nil, name) end)
+    end
+    CC.Print(("Reminded %d player%s who haven't answered."):format(math.min(#list, 40), #list == 1 and "" or "s"))
+    return #list
+end
+
+------------------------------------------------------------------------
+-- soft reserves picked at sign-up: when the raid leader opens reserves for tonight's raid,
+-- everyone who's in starts with the item they picked
+------------------------------------------------------------------------
+function SU.TonightFor(zone)
+    local best
+    for _, e in pairs(SU.Data()) do
+        if not e.del and math.abs(e.t - time()) < 6 * 3600 and (not zone or not e.title or zone:find(e.title, 1, true) or e.title:find(zone, 1, true)) then
+            if not best or math.abs(e.t - time()) < math.abs(best.t - time()) then best = e end
+        end
+    end
+    return best
+end
+function SU.Reserves(e)
+    local out = {}
+    if not e then return out end
+    local lu = SU.Lineup(e)
+    for name, w in pairs(lu.where) do
+        local a = e.ans[name]
+        if a and a.sr then out[name] = { a.sr } end
+    end
+    return out
+end
+
+------------------------------------------------------------------------
+-- groups from the sign-ups: tanks and healers spread out, melee with the tanks, casters after
+------------------------------------------------------------------------
+function SU.MakeGroups(id)
+    local e = SU.Get(id)
+    if not e then return end
+    local G = CC.Groups
+    local lu = SU.Lineup(e)
+    local s = G.New(e.title .. " · " .. date("%a %d %b", e.t))
+    local n = #lu.inn
+    local groups = math.max(1, math.min(8, math.ceil(n / 5)))
+    local tanks, heals, melee, casters = {}, {}, {}, {}
+    for _, c in ipairs(lu.inn) do
+        local sp = c.a.sp
+        if c.role == "tank" then tanks[#tanks + 1] = c.name
+        elseif c.role == "healer" then heals[#heals + 1] = c.name
+        elseif (sp and SU.MELEE[sp]) or (not sp and (c.a.c == "WARRIOR" or c.a.c == "ROGUE")) then melee[#melee + 1] = c.name
+        else casters[#casters + 1] = c.name end
+    end
+    local function put(name, g0)
+        for k = 0, groups - 1 do
+            local g = (g0 + k - 1) % groups + 1
+            if #s.groups[g] < 5 then table.insert(s.groups[g], name); return end
+        end
+    end
+    for k, name in ipairs(tanks) do put(name, k); s.roles[name] = "T" end
+    for k, name in ipairs(heals) do put(name, k); s.roles[name] = "H" end
+    for _, name in ipairs(melee) do put(name, 1); s.roles[name] = "D" end
+    for _, name in ipairs(casters) do put(name, 1); s.roles[name] = "D" end
+    G.Save(s, s.name)
+    if IsInRaid and IsInRaid() and G.CanMove() then G.Apply(s)
+    else CC.Print(("Groups ready for %d player%s. Press Make groups again once the raid is formed to sort it."):format(n, n == 1 and "" or "s")) end
+    return s
+end
