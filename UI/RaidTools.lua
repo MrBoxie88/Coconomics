@@ -231,3 +231,93 @@ function CC.RaidTools(page, top)
     end
     return T
 end
+
+------------------------------------------------------------------------
+-- the night bar along the bottom of the Live session page: one piece per boss of tonight's raid,
+-- filled in as each one dies, with what it dropped; only while it's a raid night (12 hours)
+------------------------------------------------------------------------
+local NIGHT = 12 * 3600
+
+function CC.NightBar(page)
+    local B = CreateFrame("Frame", nil, page)
+    B:SetPoint("BOTTOMLEFT", 0, 0); B:SetPoint("BOTTOMRIGHT", 0, 0); B:SetHeight(78)
+    W.Fill(B, "deep", 0.8)
+    local top = W.Line(B, "line"); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT")
+    B.cap = W.Text(B, 10, "dim", "bold"); B.cap:SetPoint("TOPLEFT", 18, -12); B.cap:SetPoint("RIGHT", -140, 0); B.cap:SetWordWrap(false)
+    B.report = W.Button(B, "Night report", 110, 28, "ghost"); B.report:SetPoint("TOPRIGHT", -14, -8)
+    B.report:SetScript("OnClick", function() CC.ShowReportCard(12) end)
+    B.segs = {}
+    local function seg(k)
+        local s = B.segs[k]
+        if s then return s end
+        s = CreateFrame("Frame", nil, B)
+        s:SetHeight(34)
+        s.box = W.Box(s, "shell", "line", 6)
+        s.n = W.Text(s, 11, "text", "bold", "CENTER"); s.n:SetPoint("TOPLEFT", 6, -4); s.n:SetPoint("TOPRIGHT", -6, -4); s.n:SetWordWrap(false)
+        s.i = W.Text(s, 10, "dim", "body", "CENTER"); s.i:SetPoint("TOPLEFT", s.n, "BOTTOMLEFT", 0, -1); s.i:SetPoint("RIGHT", -6, 0); s.i:SetWordWrap(false)
+        s:EnableMouse(true)
+        W.Tip(s, function(self) return self.boss end, function(self)
+            if not self.loot or #self.loot == 0 then return self.dead and ("Killed " .. CC.Clock(self.dead) .. " · nothing handed out yet") or "Not killed yet" end
+            local out = { "Killed " .. CC.Clock(self.dead) }
+            for _, h in ipairs(self.loot) do
+                out[#out + 1] = (CC.ItemName(h.l) or "?") .. " → " .. (h.w == CC.DISENCHANT and "disenchanted" or h.w)
+            end
+            return table.concat(out, "\n")
+        end)
+        B.segs[k] = s
+        return s
+    end
+
+    -- lays itself out; returns its height (0 when it isn't a raid night)
+    function B:Refresh()
+        local since = time() - NIGHT
+        local t = RN.Tonight()
+        local e, x = RN.TonightRaid()
+        local dead = {}
+        for _, b in ipairs(t.bosses or {}) do if (b.t or 0) >= since then dead[(b.name or ""):lower()] = b.t end end
+        local loot, total = {}, 0
+        for _, h in ipairs(CC.History()) do
+            if (h.t or 0) >= since and h.w then
+                total = total + 1
+                local k = (h.b or ""):lower()
+                loot[k] = loot[k] or {}
+                table.insert(loot[k], h)
+            end
+        end
+        local list = {}
+        if x and #x.bosses > 0 then
+            for _, b in ipairs(x.bosses) do list[#list + 1] = b.name end
+        else
+            for _, b in ipairs(t.bosses or {}) do if (b.t or 0) >= since then list[#list + 1] = b.name end end
+        end
+        local nDead = 0
+        for _, n in ipairs(list) do if dead[n:lower()] then nDead = nDead + 1 end end
+        -- a raid night: tonight's raid is posted, or something died or dropped tonight
+        if not (e or nDead > 0 or total > 0) or #list == 0 then
+            B:Hide()
+            return 0
+        end
+        local name = (e and e.title) or (x and x.name) or "Tonight"
+        B.cap:SetText(("TONIGHT · %s · %d / %d BOSSES · %d ITEM%s"):format(name:upper(), nDead, #list, total, total == 1 and "" or "S"))
+        local w = (B:GetWidth() > 0 and B:GetWidth() or 1066) - 36
+        local gap = 4
+        local sw = (w - gap * (#list - 1)) / #list
+        for k, n in ipairs(list) do
+            local s = seg(k)
+            s:ClearAllPoints(); s:SetPoint("BOTTOMLEFT", 18 + (k - 1) * (sw + gap), 10); s:SetWidth(sw)
+            local d = dead[n:lower()]
+            local l = loot[n:lower()] or {}
+            s.boss, s.dead, s.loot = n, d, l
+            s.box:SetFill(d and "lagoonDeep" or "shell", 1)
+            s.box:SetBorder(d and "lagoon" or "line", 1)
+            s.n:SetText(n)
+            s.n:SetTextColor(W.Color(d and "lagoonText" or "mute"))
+            s.i:SetText(d and (#l > 0 and (#l .. " item" .. (#l == 1 and "" or "s")) or CC.Clock(d)) or "")
+            s:Show()
+        end
+        for k = #list + 1, #B.segs do B.segs[k]:Hide() end
+        B:Show()
+        return 78
+    end
+    return B
+end

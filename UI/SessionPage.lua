@@ -139,6 +139,7 @@ local function build(page)
     P.btnAdd:SetScript("OnReceiveDrag", addFromCursor)
     P.sysPill = head:AddRight(W.Pill(page, 11), 14)
     P.tools = CC.RaidTools(page, 68)
+    P.night = CC.NightBar(page)
 
     -- items rail
     local rail = CreateFrame("Frame", nil, page)
@@ -497,10 +498,12 @@ local function build(page)
 
         -- raid tools and tonight's reserves sit on top; the session moves down under them
         local band = P.tools:Refresh()
-        if band ~= P.band then
-            P.band = band
-            P.rail:ClearAllPoints(); P.rail:SetPoint("TOPLEFT", 0, -68 - band); P.rail:SetPoint("BOTTOMLEFT", 0, 0)
-            P.empty:ClearAllPoints(); P.empty:SetPoint("TOPLEFT", 0, -68 - band); P.empty:SetPoint("BOTTOMRIGHT")
+        local foot = P.night:Refresh()
+        if band ~= P.band or foot ~= P.foot then
+            P.band, P.foot = band, foot
+            P.rail:ClearAllPoints(); P.rail:SetPoint("TOPLEFT", 0, -68 - band); P.rail:SetPoint("BOTTOMLEFT", 0, foot)
+            P.empty:ClearAllPoints(); P.empty:SetPoint("TOPLEFT", 0, -68 - band); P.empty:SetPoint("BOTTOMRIGHT", 0, foot)
+            P.mid:ClearAllPoints(); P.mid:SetPoint("TOPLEFT", P.rail, "TOPRIGHT", 0, 0); P.mid:SetPoint("BOTTOMRIGHT", 0, foot)
         end
 
         -- pending loot banner
