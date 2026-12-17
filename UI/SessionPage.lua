@@ -247,6 +247,7 @@ local function build(page)
     mid:SetPoint("TOPLEFT", rail, "TOPRIGHT", 0, 0)
     mid:SetPoint("BOTTOMRIGHT", 0, 0)
     P.mid = mid
+    page.mid = mid
 
     P.bigIcon = W.ItemIcon(mid, 56)
     P.bigIcon:SetPoint("TOPLEFT", 22, -18)

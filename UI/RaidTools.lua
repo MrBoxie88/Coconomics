@@ -233,91 +233,157 @@ function CC.RaidTools(page, top)
 end
 
 ------------------------------------------------------------------------
--- the night bar along the bottom of the Live session page: one piece per boss of tonight's raid,
--- filled in as each one dies, with what it dropped; only while it's a raid night (12 hours)
+-- the night bar along the bottom of the Live session page: when a session ends it drops down into
+-- the bar, one piece per session, so the bar fills up over the raid night (12 hours, then it's empty)
 ------------------------------------------------------------------------
 local NIGHT = 12 * 3600
 
+local function ended()
+    local d = CC.DB()
+    d.nightBar = d.nightBar or {}
+    local since = time() - NIGHT
+    for k = #d.nightBar, 1, -1 do if (d.nightBar[k].t or 0) < since then table.remove(d.nightBar, k) end end
+    return d.nightBar
+end
+
+-- remember a session as it ends
+local function keep(s)
+    if not s or not s.items or #s.items == 0 then return nil end
+    local list = ended()
+    for _, x in ipairs(list) do if x.id == s.id then return nil end end
+    local boss
+    for _, it in ipairs(s.items) do if it.boss then boss = it.boss end end
+    local items = {}
+    for i, it in ipairs(s.items) do items[#items + 1] = { l = it.link, w = it.awarded, r = it.awardResp, k = s.id .. ":" .. i } end
+    local x = { id = s.id, t = time(), b = (s.test and "Test loot") or boss or "Loot", test = s.test or nil, items = items }
+    list[#list + 1] = x
+    return x
+end
+
+local function how(e)
+    for _, h in ipairs(CC.History()) do
+        if h.k == e.k then
+            local out = h.rl or h.r or ""
+            if h.ro then out = out .. " · " .. h.ro .. (h.bo and (" +" .. h.bo) or "") end
+            if h.p and h.p > 0 then out = out .. " · " .. h.p .. " " .. (h.cu == "gp" and "GP" or "DKP") end
+            return out
+        end
+    end
+    return e.r == "DE" and "" or (e.r or "")
+end
+
+local bar
 function CC.NightBar(page)
     local B = CreateFrame("Frame", nil, page)
-    B:SetPoint("BOTTOMLEFT", 0, 0); B:SetPoint("BOTTOMRIGHT", 0, 0); B:SetHeight(78)
+    bar = B
+    B:SetPoint("BOTTOMLEFT", 0, 0); B:SetPoint("BOTTOMRIGHT", 0, 0); B:SetHeight(84)
     W.Fill(B, "deep", 0.8)
     local top = W.Line(B, "line"); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT")
-    B.cap = W.Text(B, 10, "dim", "bold"); B.cap:SetPoint("TOPLEFT", 18, -12); B.cap:SetPoint("RIGHT", -140, 0); B.cap:SetWordWrap(false)
-    B.report = W.Button(B, "Night report", 110, 28, "ghost"); B.report:SetPoint("TOPRIGHT", -14, -8)
+    B.cap = W.Text(B, 10, "dim", "bold"); B.cap:SetPoint("TOPLEFT", 18, -10); B.cap:SetPoint("RIGHT", -140, 0); B.cap:SetWordWrap(false)
+    B.report = W.Button(B, "Night report", 110, 26, "quiet"); B.report:SetPoint("TOPRIGHT", -14, -5)
     B.report:SetScript("OnClick", function() CC.ShowReportCard(12) end)
-    B.segs = {}
-    local function seg(k)
-        local s = B.segs[k]
-        if s then return s end
-        s = CreateFrame("Frame", nil, B)
-        s:SetHeight(34)
-        s.box = W.Box(s, "shell", "line", 6)
-        s.n = W.Text(s, 11, "text", "bold", "CENTER"); s.n:SetPoint("TOPLEFT", 6, -4); s.n:SetPoint("TOPRIGHT", -6, -4); s.n:SetWordWrap(false)
-        s.i = W.Text(s, 10, "dim", "body", "CENTER"); s.i:SetPoint("TOPLEFT", s.n, "BOTTOMLEFT", 0, -1); s.i:SetPoint("RIGHT", -6, 0); s.i:SetWordWrap(false)
-        s:EnableMouse(true)
-        W.Tip(s, function(self) return self.boss end, function(self)
-            if not self.loot or #self.loot == 0 then return self.dead and ("Killed " .. CC.Clock(self.dead) .. " · nothing handed out yet") or "Not killed yet" end
-            local out = { "Killed " .. CC.Clock(self.dead) }
-            for _, h in ipairs(self.loot) do
-                out[#out + 1] = (CC.ItemName(h.l) or "?") .. " → " .. (h.w == CC.DISENCHANT and "disenchanted" or h.w)
+    B.chips = {}
+    local function chip(k)
+        local c = B.chips[k]
+        if c then return c end
+        c = CreateFrame("Button", nil, B)
+        c:SetHeight(46)
+        c.box = W.Box(c, "lagoonDeep", "lagoon", 8)
+        c.n = W.Text(c, 12, "lagoonText", "bold"); c.n:SetPoint("TOPLEFT", 10, -7); c.n:SetPoint("RIGHT", -44, 0); c.n:SetWordWrap(false)
+        c.tm = W.Text(c, 10, "dim", "mono", "RIGHT"); c.tm:SetPoint("TOPRIGHT", -8, -8)
+        c.icons = {}
+        for k2 = 1, 8 do
+            local ic = c:CreateTexture(nil, "ARTWORK"); ic:SetSize(16, 16)
+            ic:SetPoint("BOTTOMLEFT", 10 + (k2 - 1) * 19, 7)
+            c.icons[k2] = ic
+        end
+        c.more = W.Text(c, 10, "dim"); c.more:SetPoint("BOTTOMLEFT", 10 + 8 * 19, 9)
+        W.Tip(c, function(self) return self.x and self.x.b end, function(self)
+            local x = self.x
+            if not x then return nil end
+            local out = { "Ended " .. CC.Clock(x.t) }
+            for _, e in ipairs(x.items) do
+                local who = e.w == CC.DISENCHANT and "disenchanted" or (e.w or "not awarded")
+                local h = e.w and how(e) or ""
+                out[#out + 1] = (CC.ItemName(e.l) or "?") .. " → " .. who .. (h ~= "" and ("  (" .. h .. ")") or "")
             end
             return table.concat(out, "\n")
         end)
-        B.segs[k] = s
-        return s
+        c:SetScript("OnClick", function() CC.ShowReportCard(12) end)
+        B.chips[k] = c
+        return c
     end
+    B.chip = chip
 
-    -- lays itself out; returns its height (0 when it isn't a raid night)
+    -- lays itself out; returns its height (0 when nothing has ended tonight)
     function B:Refresh()
-        local since = time() - NIGHT
-        local t = RN.Tonight()
-        local e, x = RN.TonightRaid()
-        local dead = {}
-        for _, b in ipairs(t.bosses or {}) do if (b.t or 0) >= since then dead[(b.name or ""):lower()] = b.t end end
-        local loot, total = {}, 0
-        for _, h in ipairs(CC.History()) do
-            if (h.t or 0) >= since and h.w then
-                total = total + 1
-                local k = (h.b or ""):lower()
-                loot[k] = loot[k] or {}
-                table.insert(loot[k], h)
-            end
-        end
-        local list = {}
-        if x and #x.bosses > 0 then
-            for _, b in ipairs(x.bosses) do list[#list + 1] = b.name end
-        else
-            for _, b in ipairs(t.bosses or {}) do if (b.t or 0) >= since then list[#list + 1] = b.name end end
-        end
-        local nDead = 0
-        for _, n in ipairs(list) do if dead[n:lower()] then nDead = nDead + 1 end end
-        -- a raid night: tonight's raid is posted, or something died or dropped tonight
-        if not (e or nDead > 0 or total > 0) or #list == 0 then
-            B:Hide()
-            return 0
-        end
-        local name = (e and e.title) or (x and x.name) or "Tonight"
-        B.cap:SetText(("TONIGHT · %s · %d / %d BOSSES · %d ITEM%s"):format(name:upper(), nDead, #list, total, total == 1 and "" or "S"))
+        local list = ended()
+        if #list == 0 then B:Hide(); return 0 end
+        local items = 0
+        for _, x in ipairs(list) do items = items + #x.items end
+        local e, xr = RN.TonightRaid()
+        local name = (e and e.title) or (xr and xr.name)
+        B.cap:SetText(("TONIGHT%s · %d SESSION%s · %d ITEM%s"):format(name and (" · " .. name:upper()) or "", #list, #list == 1 and "" or "S", items, items == 1 and "" or "S"))
         local w = (B:GetWidth() > 0 and B:GetWidth() or 1066) - 36
-        local gap = 4
-        local sw = (w - gap * (#list - 1)) / #list
-        for k, n in ipairs(list) do
-            local s = seg(k)
-            s:ClearAllPoints(); s:SetPoint("BOTTOMLEFT", 18 + (k - 1) * (sw + gap), 10); s:SetWidth(sw)
-            local d = dead[n:lower()]
-            local l = loot[n:lower()] or {}
-            s.boss, s.dead, s.loot = n, d, l
-            s.box:SetFill(d and "lagoonDeep" or "shell", 1)
-            s.box:SetBorder(d and "lagoon" or "line", 1)
-            s.n:SetText(n)
-            s.n:SetTextColor(W.Color(d and "lagoonText" or "mute"))
-            s.i:SetText(d and (#l > 0 and (#l .. " item" .. (#l == 1 and "" or "s")) or CC.Clock(d)) or "")
-            s:Show()
+        local gap = 6
+        local cw = math.min(210, (w - gap * (#list - 1)) / #list)
+        for k, x in ipairs(list) do
+            local c = chip(k)
+            c.x = x
+            c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", 18 + (k - 1) * (cw + gap), 9); c:SetWidth(cw)
+            c.n:SetText(x.b)
+            c.tm:SetText(CC.Clock(x.t))
+            local fit = math.max(1, math.floor((cw - 20) / 19) - 1)
+            for k2, ic in ipairs(c.icons) do
+                local it = x.items[k2]
+                if it and k2 <= fit then
+                    local tex = GetItemIcon and GetItemIcon(CC.ItemID(it.l) or 0)
+                    ic:SetTexture(tex or 134400); ic:SetDesaturated(not it.w); ic:Show()
+                else
+                    ic:Hide()
+                end
+            end
+            local shown = math.min(#x.items, fit, #c.icons)
+            c.more:ClearAllPoints(); c.more:SetPoint("BOTTOMLEFT", 10 + shown * 19, 9)
+            c.more:SetText(#x.items > shown and ("+" .. (#x.items - shown)) or "")
+            c:Show()
         end
-        for k = #list + 1, #B.segs do B.segs[k]:Hide() end
+        for k = #list + 1, #B.chips do B.chips[k]:Hide() end
         B:Show()
-        return 78
+        return 84
     end
     return B
 end
+
+-- the session drops down into the bar
+local function fly(from, to)
+    if not (from and to and from.GetCenter and from.CreateAnimationGroup) then return end
+    local fx, fy = from:GetCenter()
+    local tx, ty = to:GetCenter()
+    if not (fx and tx) then return end
+    local g = CreateFrame("Frame", nil, UIParent)
+    g:SetFrameStrata("TOOLTIP")
+    g:SetSize(to:GetWidth(), to:GetHeight())
+    local sc = from:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    g:SetPoint("CENTER", UIParent, "BOTTOMLEFT", fx * sc, fy * sc)
+    W.Box(g, "lagoonDeep", "lagoon", 8)
+    local t = W.Text(g, 12, "lagoonText", "bold", "CENTER"); t:SetPoint("CENTER"); t:SetText(to.n and to.n:GetText() or "")
+    local ag = g:CreateAnimationGroup()
+    local mv = ag:CreateAnimation("Translation")
+    mv:SetOffset((tx - fx) * sc, (ty - fy) * sc)
+    mv:SetDuration(0.45); mv:SetSmoothing("IN")
+    local fade = ag:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1); fade:SetToAlpha(0.3); fade:SetDuration(0.45)
+    to:SetAlpha(0)
+    ag:SetScript("OnFinished", function() g:Hide(); to:SetAlpha(1) end)
+    ag:Play()
+end
+
+CC:On("ENDED", function()
+    local x = keep(CC.session)
+    if not (x and bar and bar:IsVisible()) then return end
+    local page = bar:GetParent()
+    if page.refresh then page.refresh() end
+    local c = bar.chips[#ended()]
+    if c and c:IsShown() then pcall(fly, page.mid or page, c) end
+end)
