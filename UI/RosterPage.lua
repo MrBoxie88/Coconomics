@@ -225,7 +225,17 @@ local function build(page)
         local u = CC.UnitFor(m.name)
         local close = u and UnitIsVisible and UnitIsVisible(u)
         if G.model then
-            if close then G.model:Show(); pcall(G.model.SetUnit, G.model, u) else G.model:Hide() end
+            -- set the character once per player: setting it again on every refresh reloads it (it blinks)
+            if close then
+                local key = m.name .. "@" .. u
+                if G.modelFor ~= key or not G.model:IsShown() then
+                    G.model:Show()
+                    pcall(G.model.SetUnit, G.model, u)
+                    G.modelFor = key
+                end
+            else
+                G.model:Hide(); G.modelFor = nil
+            end
         end
         G.sum:SetText(p and p.il and string.format("%.1f", p.il) or "")
         G.sumCap:SetText(g and (("Item level · %s %s"):format(p.gsrc == "inspect" and "inspected" or "from Zugnomics", ago(p.gt or p.t))) or "")
