@@ -92,7 +92,7 @@ H.LQ = function(d, who)
     local out = {}
     for i = 1, math.min(#list, BATCH) do
         local e = list[i]
-        out[i] = { a = e.a, s = e.s, t = e.t, k = e.k, c = e.c, n = e.n, w = e.w, r = e.r, l = e.l, b = e.b, u = e.u, m = e.m }
+        out[i] = { a = e.a, s = e.s, t = e.t, k = e.k, c = e.c, n = e.n, w = e.w, r = e.r, l = e.l, b = e.b, u = e.u, m = e.m, x = e.x, i = e.i }
     end
     CC.Send("LD", { e = out, more = #list > BATCH or nil }, "WHISPER", who)
 end

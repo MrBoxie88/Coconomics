@@ -216,9 +216,10 @@ function P.Suggest(it, s)
             return nil, nil, (it.sr and #it.sr > 0) and ("Reserved by " .. table.concat(it.sr, ", ") .. " · waiting for rolls") or "Waiting for rolls"
         end
         local w = rolls[1]
-        local tie = rolls[2] and rolls[2].rank == w.rank and rolls[2].roll == w.roll
+        local tie = rolls[2] and rolls[2].rank == w.rank and rolls[2].total == w.total
         local kind = w.reserved and "reserved" or (w.r == "ROLL" and "main spec" or "off spec")
-        return w.name, nil, ("%s rolled %d (%s)%s"):format(w.name, w.roll, kind, tie and (" · tied with " .. rolls[2].name .. ", reroll") or "")
+        local shown = w.bonus > 0 and (("%d +%d SR+ = %d"):format(w.roll, w.bonus, w.total)) or tostring(w.roll)
+        return w.name, nil, ("%s rolled %s (%s)%s"):format(w.name, shown, kind, tie and (" · tied with " .. rolls[2].name .. ", reroll") or "")
     end
     return nil
 end
@@ -233,13 +234,14 @@ function P.Rolls(it)
         if c.roll and (c.r == "ROLL" or c.r == "OSROLL") then
             local res = reserved[name:lower()] or false
             if not anyReserve or res then
-                out[#out + 1] = { name = name, roll = c.roll, r = c.r, reserved = res, rank = (res or c.r == "ROLL") and 1 or 2 }
+                local bonus = res and CC.SRPlus and CC.SRPlus.Bonus(name, it.link) or 0
+                out[#out + 1] = { name = name, roll = c.roll, bonus = bonus, total = c.roll + bonus, r = c.r, reserved = res, rank = (res or c.r == "ROLL") and 1 or 2 }
             end
         end
     end
     table.sort(out, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
-        if a.roll ~= b.roll then return a.roll > b.roll end
+        if a.total ~= b.total then return a.total > b.total end
         return a.name < b.name
     end)
     return out

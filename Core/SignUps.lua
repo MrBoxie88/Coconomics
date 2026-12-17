@@ -331,7 +331,7 @@ local function pending(id)
     return d.suPending[id]
 end
 local function send(id, name, a, forName)
-    CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, ro = a.ro, sp = a.sp, sr = a.sr, f = forName, fi = a.f, p = a.p, x = a.x }, "GUILD")
+    CC.Send("EA", { id = id, s = a.s, c = a.c, t = a.t, n = a.n, ro = a.ro, sp = a.sp, sr = a.sr, srx = a.srx, f = forName, fi = a.f, p = a.p, x = a.x }, "GUILD")
 end
 function SU.Answer(id, status, note)
     local e = SU.Get(id)
@@ -342,7 +342,7 @@ function SU.Answer(id, status, note)
     local _, class = UnitClass("player")
     local a = { s = status, c = class, t = math.max(time(), (had and had.t or 0) + 1), ro = SU.MyRole(), sp = SU.MySpec() }
     if note ~= nil then a.n = CC.Trim(note) ~= "" and CC.Trim(note):sub(1, 80) or nil else a.n = (had and had.n) or pend.n end
-    if had then a.sr = had.sr else a.sr = pend.sr end
+    if had then a.sr, a.srx = had.sr, had.srx else a.sr = pend.sr end
     -- my place in line: from the first time I said coming, kept while I stay coming or late
     if status == "coming" or status == "late" then
         a.f = (had and (had.s == "coming" or had.s == "late") and had.f) or a.t
@@ -379,7 +379,7 @@ function SU.AnswerFor(id, name, status, class, role, note, pin)
     role = ROLE[role] and role or (had and had.ro) or guessRole(class)
     local t = math.max(time(), (had and had.t or 0) + 1)
     local a = { s = status, c = class, t = t, n = note or (had and had.n) or "by whisper", ro = role,
-        sp = had and had.sp, sr = had and had.sr, x = (not had or had.x) and true or nil }
+        sp = had and had.sp, sr = had and had.sr, srx = had and had.srx, x = (not had or had.x) and true or nil }
     if status == "coming" or status == "late" then
         a.f = (had and (had.s == "coming" or had.s == "late") and had.f) or t
         if pin == false then a.p = nil elseif pin then a.p = pin else a.p = had and had.p end
@@ -412,7 +412,8 @@ end
 -- an answer from another client, checked
 function SU.CleanAnswer(a, t)
     return { s = a.s, c = type(a.c) == "string" and a.c:sub(1, 12) or nil, t = tonumber(t or a.t) or 0, n = type(a.n) == "string" and a.n:sub(1, 80) or nil,
-        ro = ROLE[a.ro] and a.ro or nil, sp = cleanSpec(a.sp), sr = tonumber(a.sr), f = tonumber(a.f), p = (a.p == "in" or a.p == "sb") and a.p or nil, x = a.x == true or nil }
+        ro = ROLE[a.ro] and a.ro or nil, sp = cleanSpec(a.sp), sr = tonumber(a.sr), f = tonumber(a.f), p = (a.p == "in" or a.p == "sb") and a.p or nil, x = a.x == true or nil,
+        srx = type(a.srx) == "string" and a.srx:match("^[%d,]+$") and a.srx:sub(1, 40) or nil }
 end
 local function merge(w, who)
     if type(w) ~= "table" or type(w.id) ~= "string" or not tonumber(w.t) then return end
@@ -466,7 +467,7 @@ CC:On("COMM", function(kind, d, who, channel)
         if e and VALID[d.s] then
             local have = e.ans[who]
             if not have or (tonumber(d.t) or 0) >= (have.t or 0) then
-                local a = SU.CleanAnswer({ s = d.s, c = d.c, t = d.t, n = d.n, ro = d.ro, sp = d.sp, sr = d.sr, f = d.fi, p = d.p, x = d.x }, tonumber(d.t) or time())
+                local a = SU.CleanAnswer({ s = d.s, c = d.c, t = d.t, n = d.n, ro = d.ro, sp = d.sp, sr = d.sr, srx = d.srx, f = d.fi, p = d.p, x = d.x }, tonumber(d.t) or time())
                 -- only officers put someone in or on standby by hand
                 if not (type(d.f) == "string" and d.f ~= "") then a.p, a.x = have and have.p, nil end
                 e.ans[who] = a
@@ -591,9 +592,82 @@ function SU.Reserves(e)
     local lu = SU.Lineup(e)
     for name, w in pairs(lu.where) do
         local a = e.ans[name]
-        if a and a.sr then out[name] = { a.sr } end
+        if a and a.sr then
+            local ids = { a.sr }
+            for i in (a.srx or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(i) end
+            out[name] = ids
+        end
     end
     return out
+end
+
+------------------------------------------------------------------------
+-- softres.it: an officer pastes the raid's CSV export, and each reserve goes onto that raider's
+-- sign-up for this raid. Guild members who reserved but haven't answered are signed up as coming.
+------------------------------------------------------------------------
+function SU.ImportSoftres(id, text)
+    local e = SU.Get(id)
+    if not (e and L.CanEdit()) then return nil, "Only officers can import reserves." end
+    local recs, cols = CC.Plans.Records(text or "")
+    local idCol = cols.itemid and "itemid" or (cols.item_id and "item_id") or (cols.id and "id")
+    local nameCol = cols.name and "name" or (cols.attendee and "attendee") or (cols.character and "character")
+    if not (idCol and nameCol) then return nil, "That doesn't look like softres.it's CSV export (it needs the ItemId and Name columns)." end
+    -- every guild member, by lower-case name and by first name
+    local roster, byFirst = {}, {}
+    local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+    for i = 1, n do
+        local name, _, _, _, _, _, _, _, _, _, class = GetGuildRosterInfo(i)
+        name = CC.Short(name)
+        if name then
+            roster[name:lower()] = { name = name, class = class }
+            local f = CC.FirstName(name):lower()
+            byFirst[f] = byFirst[f] == nil and name or false
+        end
+    end
+    local function match(raw)
+        local nm = CC.Short(CC.Trim(raw or ""))
+        if not nm or nm == "" then return nil end
+        for have in pairs(e.ans or {}) do if CC.SameName(have, nm) then return have end end
+        local r = roster[nm:lower()]
+        if r then return r.name end
+        local f = byFirst[CC.FirstName(nm):lower()]
+        return f or nil
+    end
+    local picks, order, missing, seenMissing = {}, {}, {}, {}
+    for _, rec in ipairs(recs) do
+        local item, who = tonumber(rec[idCol]), match(rec[nameCol])
+        if item and who then
+            if not picks[who] then picks[who] = {}; order[#order + 1] = who end
+            local dup = false
+            for _, x in ipairs(picks[who]) do if x == item then dup = true end end
+            if not dup and #picks[who] < 5 then table.insert(picks[who], item) end
+        elseif item and rec[nameCol] ~= "" and not seenMissing[rec[nameCol]] then
+            seenMissing[rec[nameCol]] = true
+            missing[#missing + 1] = rec[nameCol]
+        end
+    end
+    local items, signed = 0, 0
+    for _, who in ipairs(order) do
+        local ids = picks[who]
+        local had = e.ans[who]
+        if not had then
+            local r = roster[who:lower()]
+            SU.AnswerFor(id, who, "coming", r and r.class, nil, "from softres.it")
+            signed = signed + 1
+        end
+        local a = e.ans[who]
+        if a then
+            a.sr = ids[1]
+            local rest = {}
+            for k = 2, #ids do rest[#rest + 1] = ids[k] end
+            a.srx = #rest > 0 and table.concat(rest, ",") or nil
+            a.t = math.max(time(), (a.t or 0) + 1)
+            send(id, who, a, who)
+            items = items + #ids
+        end
+    end
+    CC:Fire("SIGNUPS")
+    return items, #order, signed, missing
 end
 
 ------------------------------------------------------------------------

@@ -79,6 +79,42 @@ function GS.SetOfficers(rank, admins)
     return true
 end
 
+------------------------------------------------------------------------
+-- soft reserve settings for the guild: SR or SR+, reserves each, and SR+'s bonus per raid and cap
+------------------------------------------------------------------------
+GS.PLUS_DEFAULT = { on = false, max = 1, step = 10, cap = 50 }
+function GS.Plus()
+    local g = GS.Data()
+    local p = g.plus or {}
+    return { on = p.on == true, max = p.max or GS.PLUS_DEFAULT.max, step = p.step or GS.PLUS_DEFAULT.step, cap = p.cap or GS.PLUS_DEFAULT.cap, by = p.by, t = p.t }
+end
+local function cleanPlus(p)
+    local step = math.max(1, math.min(100, math.floor(tonumber(p.step) or 10)))
+    return { on = p.on == true, max = math.max(1, math.min(5, math.floor(tonumber(p.max) or 1))), step = step,
+        cap = math.max(step, math.min(500, math.floor(tonumber(p.cap) or 50))) }
+end
+function GS.SetPlus(changes)
+    if GS.Locked() then CC.Print("Your officers set the soft reserve rules."); return false end
+    local p = GS.Plus()
+    for k, v in pairs(changes) do p[k] = v end
+    p = cleanPlus(p)
+    p.by, p.t = CC.Me(), math.max(time(), (GS.Data().plus and GS.Data().plus.t or 0) + 1)
+    GS.Data().plus = p
+    if GS.InGuild() then CC.Send("GX", p, "GUILD") end
+    CC:Fire("SYSTEM", CC.DB().system)
+    return true
+end
+local function takePlus(d, who)
+    if L.IsOfficer(who) ~= true then return end
+    local t = tonumber(d.t) or 0
+    local have = GS.Data().plus
+    if have and t <= (have.t or 0) then return end
+    local p = cleanPlus(d)
+    p.by, p.t = type(d.by) == "string" and CC.Short(d.by) or who, t
+    GS.Data().plus = p
+    CC:Fire("SYSTEM", CC.DB().system)
+end
+
 -- whether the guild's system uses points (DKP or EP/GP)
 function GS.UsesPoints(sys)
     sys = sys or CC.DB().system
@@ -162,10 +198,15 @@ CC:On("COMM", function(kind, d, who, channel)
         take(d, who)
     elseif kind == "GO" then
         takeOfficers(d, who)
+    elseif kind == "GX" then
+        takePlus(d, who)
     elseif kind == "GQ" then
         local g = GS.Data()
         if g.sys and L.CanEdit() then
             C_Timer.After(math.random(5, 40) / 10, function() CC.Send("GS", { s = g.sys, t = g.t, by = g.by }, "WHISPER", who) end)
+        end
+        if g.plus and g.plus.t and L.CanEdit() then
+            C_Timer.After(math.random(5, 40) / 10, function() CC.Send("GX", g.plus, "WHISPER", who) end)
         end
         if g.rank and g.oby and L.CanEdit() then
             C_Timer.After(math.random(5, 40) / 10, function() CC.Send("GO", { r = g.rank, a = g.admins or {}, t = g.ot, by = g.oby }, "WHISPER", who) end)

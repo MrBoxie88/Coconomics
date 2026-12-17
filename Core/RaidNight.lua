@@ -160,6 +160,7 @@ function RN.BossKill(boss, force, zone)
     for _, n in ipairs(raid) do everyone[#everyone + 1] = n end
     for _, n in ipairs(bench) do everyone[#everyone + 1] = n end
     L.Write({ k = "att", w = everyone, b = boss, r = "Boss kill" })
+    if CC.SRPlus then CC.SRPlus.Tally() end
     local cur, amt = pointsFor("boss", boss)
     local paid, benchPaid = 0, 0
     if cur and amt and amt ~= 0 and (force or RN.Settings().autoBoss) then

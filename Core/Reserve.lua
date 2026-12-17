@@ -203,7 +203,9 @@ local function place()
                 for _, it in ipairs(s.items) do
                     local c = it.cands[name]
                     if want and c and c.r == want and not c.roll and not it.awarded then
-                        c.roll = w.roll; c.rollT = time(); done = true; changed = true; break
+                        c.roll = w.roll; c.rollT = time(); done = true; changed = true
+                        if CC.SRPlus and want == "ROLL" then CC.SRPlus.Announce(name, w.roll, it) end
+                        break
                     end
                 end
                 if not done then keep[#keep + 1] = w end

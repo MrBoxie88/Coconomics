@@ -26,6 +26,7 @@ Core\Usable.lua
 Core\Trade.lua
 Core\Plans.lua
 Core\Reserve.lua
+Core\SRPlus.lua
 Core\Report.lua
 Core\Consumables.lua
 Core\SignUps.lua

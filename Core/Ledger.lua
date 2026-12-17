@@ -18,7 +18,7 @@ every client. Each guild has its own book. ]]
 local L = {}
 CC.Ledger = L
 
-local KINDS = { award = true, item = true, decay = true, undo = true, alt = true, att = true }
+local KINDS = { award = true, item = true, decay = true, undo = true, alt = true, att = true, srp = true }
 local CURRENCIES = { dkp = true, ep = true, gp = true, epgp = true }
 
 ------------------------------------------------------------------------
@@ -102,6 +102,22 @@ function L.Clean(e)
         -- attendance: who was there for a boss or the start of the raid
         out.w = cleanNames(e.w)
         if not out.w or #out.w == 0 then return nil end
+    elseif e.k == "srp" then
+        -- SR+: a raid's tally (m = { name = itemID }), a win (x = "won"), or an officer's fix (x = "set", c = count)
+        if type(e.m) == "table" then
+            out.m = {}
+            local n = 0
+            for name, i in pairs(e.m) do
+                name = type(name) == "string" and CC.Short(name) or nil
+                if name and #name <= 24 and tonumber(i) and n < 60 then out.m[name] = tonumber(i); n = n + 1 end
+            end
+            if n == 0 then return nil end
+        else
+            out.w = cleanNames(e.w)
+            if not out.w or #out.w ~= 1 or (e.x ~= "won" and e.x ~= "set") then return nil end
+            out.x, out.i, out.c = e.x, tonumber(e.i), tonumber(e.c)
+            if e.x == "set" and (not out.i or not out.c or out.c < 0 or out.c > 100) then return nil end
+        end
     elseif e.k == "alt" then
         out.w = cleanNames(e.w)
         if not out.w or #out.w ~= 1 then return nil end
@@ -246,7 +262,7 @@ function L.State()
     for _, e in ipairs(list) do if e.k == "undo" then undone[e.u] = e.id end end
     local st = { dkp = {}, ep = {}, gp = {}, mains = {}, alts = {}, log = {}, names = {}, count = #list, weekly = {},
         earned = { dkp = {}, ep = {}, gp = {} }, spent = { dkp = {}, ep = {}, gp = {} },
-        att = {}, nights = {}, seen = {} }
+        att = {}, nights = {}, seen = {}, srp = {} }
     local cutoff = time() - 30 * 86400
     local function main(n) return st.mains[n] or n end
     local function note(n, e, delta, cur)
@@ -269,6 +285,23 @@ function L.State()
             if not undone[e.id] then
                 local alt = e.w[1]
                 st.mains[alt] = e.m and main(e.m) or nil
+            end
+        elseif e.k == "srp" then
+            if not undone[e.id] then
+                -- SR+: one more raid on the same reserve, or a fresh start on a new one
+                if e.m then
+                    for raw, i in pairs(e.m) do
+                        local n = main(raw)
+                        local cur = st.srp[n]
+                        if not cur or cur.i ~= i then cur = { i = i, base = 0, hits = {} }; st.srp[n] = cur end
+                        cur.hits[#cur.hits + 1] = e.t
+                    end
+                elseif e.x == "won" then
+                    local n = main(e.w[1])
+                    if st.srp[n] and (not e.i or st.srp[n].i == e.i) then st.srp[n] = nil end
+                elseif e.x == "set" then
+                    st.srp[main(e.w[1])] = { i = e.i, base = e.c, hits = {} }
+                end
             end
         elseif e.k == "att" then
             if not undone[e.id] then
@@ -380,6 +413,10 @@ function L.Describe(e)
     end
     if e.k == "alt" then return e.m and ("Alt of " .. e.m) or "Unlinked from main" end
     if e.k == "att" then return (e.r or "Attendance") .. (e.b and (" · " .. e.b) or "") end
+    if e.k == "srp" then
+        if e.m then local n = 0; for _ in pairs(e.m) do n = n + 1 end; return ("SR+ · %d reserve%s counted"):format(n, n == 1 and "" or "s") end
+        return e.x == "won" and "SR+ · won, back to zero" or ("SR+ · set to " .. (e.c or 0) .. " raids")
+    end
     return e.r or e.k
 end
 

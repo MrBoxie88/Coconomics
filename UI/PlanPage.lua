@@ -4,8 +4,8 @@ local L = CC.Ledger
 local PL = CC.Plans
 local SR = CC.Reserve
 
--- Loot plan: tonight's raid, boss by boss. A strip of bosses in kill order across the top,
--- the picked boss's loot as cards, and "your night" (your wishlist items still to drop) on the right.
+-- Loot plan: the raid's bosses on the left, each boss's loot as compact rows with who reserved it
+-- (and their SR+ bonus), wishlists and priority; a Raiders tab lists each raider's reserve and SR+.
 local selInst, selBoss
 local query, searchBox = "", nil
 -- picking a raid or a boss leaves the search
@@ -148,20 +148,53 @@ CC.OpenReserves = openReserves
 CC:On("RESERVE", refreshReserves)
 
 ------------------------------------------------------------------------
--- the page
+-- the page: a Bosses tab (boss list, then one compact row per item) and a Raiders tab
+-- (one row per raider: tonight's reserve, SR+ so far, and their wishlist)
 ------------------------------------------------------------------------
+local tab, filter = "bosses", "all"
+local SRP = CC.SRPlus
+
+-- reserves on an item, with SR+ bonuses: "Rafa +20   Mira"
+local function reserveText(i, int, max)
+    local out = {}
+    for _, n in ipairs(int.sr) do
+        local b = SRP and SRP.Bonus(n, i) or 0
+        out[#out + 1] = cname(n) .. (b > 0 and (W.Hex("mint") .. " +" .. b .. "|r") or "")
+    end
+    return #out > 0 and join(out, max or 3) or (W.Hex("mute") .. "Nobody|r")
+end
+-- reserves for an instance's next raid: the open soft reserve list, else the reserves on the
+-- next posted raid in Sign-ups for that instance
+local function reservesFor(x)
+    local map = {}
+    if SR.Active() then for name, ids in pairs(SR.Data().list or {}) do map[name] = ids end return map, "list" end
+    local SU = CC.SignUps
+    local night
+    for _, e in ipairs(SU.List()) do
+        if not e.past and x and PL.Find(e.title) == x then night = e; break end
+    end
+    if night then for name, ids in pairs(SU.Reserves(night)) do map[name] = ids end end
+    return map, night and "signups" or nil, night
+end
+
 local function build(page)
+    local U = {}   -- the page's widgets (a table keeps refresh under Lua's upvalue limit)
     local head = CC.PageHeader(page, "Loot plan", "")
+    U.head = head
     local share = head:AddRight(W.Button(page, "Share", 80, 36, "ghost"))
     share:SetScript("OnClick", function() PL.Share() end)
     W.Tip(share, "Share with the guild", "Sends priorities and That's My BiS lists to everyone in the guild with Zugnomics.")
+    U.share = share
     local tmb = head:AddRight(W.Button(page, "Import TMB", 110, 36, "ghost"))
     tmb:SetScript("OnClick", importTMB)
+    U.tmb = tmb
     local raidBtn = head:AddRight(W.Button(page, "Raid", 200, 36, "ghost"))
     raidBtn.box:SetFill("deep", 1)
     raidBtn.chev = W.Icon(raidBtn, "down", 14, "dim"); raidBtn.chev:SetPoint("RIGHT", -12, 0)
     raidBtn.label:ClearAllPoints(); raidBtn.label:SetPoint("LEFT", 14, 0); raidBtn.label:SetPoint("RIGHT", -30, 0)
     raidBtn.label:SetJustifyH("LEFT")
+    U.raidBtn = raidBtn
+    U.tabs = head:AddRight(W.Segmented(page, { { "bosses", "Bosses" }, { "raiders", "Raiders" } }, function(k) tab = k; refresh() end, 36), 16)
 
     -- the raid menu
     local menu = CreateFrame("Frame", nil, page)
@@ -171,7 +204,8 @@ local function build(page)
     W.Box(menu, "husk", "border", 10, 0.98)
     menu:EnableMouse(true)
     menu:Hide()
-    local menuList = W.List(menu, 30, function(row)
+    U.menu = menu
+    U.menuList = W.List(menu, 30, function(row)
         row.hov = W.Box(row, "raise", nil, 7); row.hov:Hide()
         row.t = W.Text(row, 12, "sub", "bold"); row.t:SetPoint("LEFT", 10, 0); row.t:SetPoint("RIGHT", -84, 0)
         row.t:SetWordWrap(false)
@@ -182,138 +216,119 @@ local function build(page)
     end, function(row, x)
         row.t:SetText(x.name)
         row.t:SetTextColor(W.Color(x.name == selInst and "lagoonText" or "sub"))
-        row.k:SetText(x.here and "YOU ARE HERE" or ({ forever = "RAID", legacy = "CLASSIC RAID", dungeon = "DUNGEON" })[x.kind] or "")
+        row.k:SetText(x.here and "YOU ARE HERE" or "RAID")
     end, 2)
-    menuList:SetPoint("TOPLEFT", 8, -8); menuList:SetPoint("BOTTOMRIGHT", -8, 8)
+    U.menuList:SetPoint("TOPLEFT", 8, -8); U.menuList:SetPoint("BOTTOMRIGHT", -8, 8)
     raidBtn:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
     page:HookScript("OnHide", function() menu:Hide() end)
 
     ------------------------------------------------------------------
-    -- the boss strip
+    -- left: bosses, what to show, search, soft reserves
     ------------------------------------------------------------------
-    local strip = CreateFrame("Frame", nil, page)
-    strip:SetPoint("TOPLEFT", 0, -68); strip:SetPoint("TOPRIGHT", 0, -68)
-    strip:SetHeight(96)
-    if strip.SetClipsChildren then strip:SetClipsChildren(true) end
-    local sl = W.Line(strip, "lineSoft"); sl:SetPoint("BOTTOMLEFT"); sl:SetPoint("BOTTOMRIGHT")
-    strip.buttons, strip.offset = {}, 0
-    strip:EnableMouseWheel(true)
-    strip:SetScript("OnMouseWheel", function(self, d) self.offset = math.max(0, self.offset - d); refresh() end)
-    local function bossButton(k)
-        local b = strip.buttons[k]
-        if b then return b end
-        b = CreateFrame("Button", nil, strip)
-        b:SetHeight(68)
-        b.box = W.Box(b, "lagoonDeep", "lagoon", 9)
-        b.dot = CreateFrame("Frame", nil, b); b.dot:SetSize(26, 26); b.dot:SetPoint("LEFT", 10, 0)
-        b.dot.box = W.Box(b.dot, "shell", "border", 13)
-        b.dot.t = W.Text(b.dot, 12, "sub", "mono", "CENTER"); b.dot.t:SetPoint("CENTER", 0, 0)
-        b.dot.check = W.Icon(b.dot, "tick", 14, "mute"); b.dot.check:SetPoint("CENTER")
-        b.name = W.Text(b, 13, "text", "bold"); b.name:SetPoint("TOPLEFT", b.dot, "TOPRIGHT", 10, 1); b.name:SetPoint("RIGHT", -8, 0)
-        b.name:SetWordWrap(false)
-        b.state = W.Text(b, 11, "mute", "bold"); b.state:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -4); b.state:SetPoint("RIGHT", -8, 0)
-        b:SetScript("OnClick", function(self) selBoss = self.boss; clearSearch(); refresh() end)
-        b:SetScript("OnEnter", function(self)
-            if not self.on then self.box:Show(); self.box:SetFill("raise", 1); self.box:SetBorder(0, 0, 0, 0) end
-            if self.full then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(self.full, 1, 1, 1); GameTooltip:Show() end
-        end)
-        b:SetScript("OnLeave", function(self) if not self.on then self.box:Hide() end; GameTooltip:Hide() end)
-        strip.buttons[k] = b
-        return b
-    end
-
-    ------------------------------------------------------------------
-    -- right: your night
-    ------------------------------------------------------------------
-    local aside = CreateFrame("Frame", nil, page)
-    aside:SetPoint("TOPRIGHT", 0, -164); aside:SetPoint("BOTTOMRIGHT", 0, 0)
-    aside:SetWidth(272)
-    W.Fill(aside, "deep", 0.6)
-    local al = W.Line(aside, "line", true); al:SetPoint("TOPLEFT"); al:SetPoint("BOTTOMLEFT")
-    local yt = W.Text(aside, 17, "text", "head"); yt:SetPoint("TOPLEFT", 18, -18); yt:SetText("Your night")
-    local ys = W.Text(aside, 11, "dim"); ys:SetPoint("TOPLEFT", yt, "BOTTOMLEFT", 0, -6); ys:SetPoint("RIGHT", -16, 0)
-    ys:SetWordWrap(true); ys:SetJustifyV("TOP")
-    ys:SetText("Your wishlist items still to drop tonight, in kill order.")
-    local mine = W.List(aside, 52, function(row)
-        row.box = W.Box(row, "shell", "line", 8)
-        row.rank = W.Text(row, 13, "crown", "mono"); row.rank:SetPoint("LEFT", 10, 0); row.rank:SetWidth(28)
-        row.n = W.Text(row, 12, "epic", "bold"); row.n:SetPoint("TOPLEFT", row.rank, "TOPRIGHT", 4, 8); row.n:SetPoint("RIGHT", -8, 0)
-        row.n:SetWordWrap(false)
-        row.w = W.Text(row, 10, "mute"); row.w:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -4); row.w:SetPoint("RIGHT", -8, 0)
-        row.w:SetWordWrap(false)
-        row:SetScript("OnClick", function(self) selInst = self.data.inst; selBoss = self.data.boss; clearSearch(); refresh() end)
-        row.getLink = function(self) return PL.Link(self.data.id) end
-        row:SetScript("OnEnter", function(self) self.box:SetFill("raise", 1) end)
-        row:SetScript("OnLeave", function(self) self.box:SetFill("shell", 1) end)
+    local left = CreateFrame("Frame", nil, page)
+    left:SetPoint("TOPLEFT", 0, -68); left:SetPoint("BOTTOMLEFT", 0, 0); left:SetWidth(232)
+    W.Fill(left, "deep", 0.6)
+    local ll = W.Line(left, "line", true); ll:SetPoint("TOPRIGHT"); ll:SetPoint("BOTTOMRIGHT")
+    U.left = left
+    U.search = W.Input(left, 200, "Search items, players", nil, function(t) query = CC.Trim(t or ""):lower(); refresh() end)
+    U.search:SetPoint("TOPLEFT", 16, -16)
+    searchBox = U.search
+    W.Tip(U.search, "Search", "Item names, bosses, and players with a priority, wishlist or reserve, in every raid.")
+    U.filter = W.Segmented(left, { { "all", "All" }, { "reserved", "Reserved" }, { "mine", "Mine" } }, function(k) filter = k; refresh() end, 30)
+    U.filter:SetPoint("TOPLEFT", U.search, "BOTTOMLEFT", 0, -8)
+    W.Tip(U.filter, "Show", "All items, only reserved ones, or the ones on your wishlist or reserve.")
+    U.bossCap = W.Text(left, 10, "dim", "bold"); U.bossCap:SetPoint("TOPLEFT", 18, -100); U.bossCap:SetText("BOSSES")
+    U.bosses = W.List(left, 40, function(row)
+        row.box = W.Box(row, "lagoonDeep", "lagoon", 8); row.box:Hide()
+        row.hov = W.Box(row, "raise", nil, 8); row.hov:Hide()
+        row.dot = CreateFrame("Frame", nil, row); row.dot:SetSize(22, 22); row.dot:SetPoint("LEFT", 8, 0)
+        row.dot.box = W.Box(row.dot, "shell", "border", 11)
+        row.dot.t = W.Text(row.dot, 11, "sub", "mono", "CENTER"); row.dot.t:SetPoint("CENTER", 0, 0)
+        row.dot.check = W.Icon(row.dot, "tick", 12, "mute"); row.dot.check:SetPoint("CENTER")
+        row.n = W.Text(row, 12, "text", "bold"); row.n:SetPoint("TOPLEFT", row.dot, "TOPRIGHT", 8, 2); row.n:SetPoint("RIGHT", -8, 0); row.n:SetWordWrap(false)
+        row.s = W.Text(row, 10, "mute", "bold"); row.s:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -2); row.s:SetPoint("RIGHT", -8, 0); row.s:SetWordWrap(false)
+        row:SetScript("OnClick", function(self) selBoss = self.data.name; clearSearch(); refresh() end)
+        row:SetScript("OnEnter", function(self) if not self.on then self.hov:Show() end end)
+        row:SetScript("OnLeave", function(self) self.hov:Hide() end)
     end, function(row, d)
-        row.rank:SetText("#" .. d.rank)
-        row.n:SetText(PL.Label(d.id))
-        row.w:SetText(d.where)
-    end, 6)
-    mine:SetPoint("TOPLEFT", 14, -70); mine:SetPoint("BOTTOMRIGHT", -14, 168)
-    local mineEmpty = W.Text(aside, 11, "mute", "body", "CENTER")
-    mineEmpty:SetPoint("TOPLEFT", mine, "TOPLEFT", 6, -10); mineEmpty:SetPoint("RIGHT", -20, 0); mineEmpty:SetWordWrap(true)
+        row.on = d.name == selBoss and query == ""
+        if row.on then row.box:Show() else row.box:Hide() end
+        row.n:SetText(d.name); row.n:SetTextColor(W.Color(d.dead and "mute" or "text"))
+        row.s:SetText(d.state); row.s:SetTextColor(W.Color(d.next and "sunset" or (d.dead and "mute" or "dim")))
+        row.dot.t:SetText(d.dead and "" or tostring(d.k)); row.dot.check:SetShown(d.dead)
+        if d.next then row.dot.box:SetFill("sunset", 1); row.dot.box:SetBorder(0, 0, 0, 0); row.dot.t:SetTextColor(W.Color("husk"))
+        else row.dot.box:SetFill(d.dead and "raise" or "shell", 1); row.dot.box:SetBorder("border", 1); row.dot.t:SetTextColor(W.Color("sub")) end
+    end, 3)
+    U.bosses:SetPoint("TOPLEFT", 10, -118); U.bosses:SetPoint("BOTTOMRIGHT", -10, 150)
 
-    local res = CreateFrame("Frame", nil, aside)
-    res:SetPoint("BOTTOMLEFT", 14, 16); res:SetPoint("BOTTOMRIGHT", -14, 16)
-    res:SetHeight(138)
+    -- soft reserves at the bottom
+    local res = CreateFrame("Frame", nil, left)
+    res:SetPoint("BOTTOMLEFT", 12, 14); res:SetPoint("BOTTOMRIGHT", -12, 14); res:SetHeight(124)
     W.Box(res, "shell", "border", 10)
-    local rc = W.Text(res, 10, "dim", "bold"); rc:SetPoint("TOPLEFT", 12, -14); rc:SetText("SOFT RESERVES")
-    local rp = W.Pill(res, 9); rp:SetPoint("TOPRIGHT", -10, -10)
-    local rt = W.Text(res, 11, "sub"); rt:SetPoint("TOPLEFT", 12, -36); rt:SetPoint("RIGHT", -12, 0)
-    rt:SetWordWrap(true); rt:SetJustifyV("TOP")
-    local manage = W.Button(res, "Manage reserves", 100, 34, "quiet")
-    manage:SetPoint("BOTTOMLEFT", 10, 10); manage:SetPoint("BOTTOMRIGHT", -10, 10)
-    manage:SetScript("OnClick", openReserves)
+    U.res = res
+    U.rc = W.Text(res, 10, "dim", "bold"); U.rc:SetPoint("TOPLEFT", 12, -12)
+    U.rp = W.Pill(res, 9); U.rp:SetPoint("TOPRIGHT", -10, -9)
+    U.rt = W.Text(res, 11, "sub"); U.rt:SetPoint("TOPLEFT", 12, -32); U.rt:SetPoint("RIGHT", -12, 0)
+    U.rt:SetWordWrap(true); U.rt:SetJustifyV("TOP"); U.rt:SetHeight(44)
+    U.manage = W.Button(res, "Manage reserves", 100, 30, "quiet")
+    U.manage:SetPoint("BOTTOMLEFT", 10, 10); U.manage:SetPoint("BOTTOMRIGHT", -10, 10)
+    U.manage:SetScript("OnClick", openReserves)
 
     ------------------------------------------------------------------
-    -- the boss's loot, as cards two to a row
+    -- the item table
     ------------------------------------------------------------------
     local body = CreateFrame("Frame", nil, page)
-    body:SetPoint("TOPLEFT", 0, -164); body:SetPoint("BOTTOMRIGHT", aside, "BOTTOMLEFT", 0, 0)
-    local tag = W.Pill(body, 10); tag:SetPoint("TOPLEFT", 24, -22)
-    local bn = W.Text(body, 20, "text", "head"); bn:SetPoint("LEFT", tag, "RIGHT", 12, 0)
-    local bsub = W.Text(body, 11, "dim"); bsub:SetPoint("LEFT", bn, "RIGHT", 12, 0)
-    bsub:SetWordWrap(false)
+    body:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0); body:SetPoint("BOTTOMRIGHT", 0, 0)
+    U.body = body
+    U.tag = W.Pill(body, 10); U.tag:SetPoint("TOPLEFT", 24, -20)
+    U.bn = W.Text(body, 19, "text", "head"); U.bn:SetPoint("LEFT", U.tag, "RIGHT", 10, 0)
+    U.bsub = W.Text(body, 11, "dim"); U.bsub:SetPoint("LEFT", U.bn, "RIGHT", 12, 0); U.bsub:SetPoint("RIGHT", -24, 0)
+    U.bsub:SetWordWrap(false)
+    U.hint = W.Text(body, 10, "mute"); U.hint:SetPoint("TOPLEFT", 24, -46)
 
-    local function makeCard(parent)
-        local c = CreateFrame("Button", nil, parent)
-        c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        c.box = W.Box(c, "shell", "line", 8)
-        c.icon = W.ItemIcon(c, 30); c.icon:SetPoint("TOPLEFT", 10, -9)
-        c.star = W.IconButton(c, "star", 26); c.star:SetPoint("TOPRIGHT", -8, -9)
-        W.Tip(c.star, "My wishlist", "The council sees your rank when this drops.")
-        c.sr = W.Button(c, "SR", 34, 26, "quiet"); c.sr.fontSize = 10; c.sr:SetPoint("RIGHT", c.star, "LEFT", -4, 0)
-        W.Tip(c.sr, "Soft reserve", "Reserve this item for tonight.")
-        c.name = W.Text(c, 12, "epic", "bold"); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, -1); c.name:SetPoint("RIGHT", c.sr, "LEFT", -6, 0)
-        c.name:SetWordWrap(false)
-        c.meta = W.Text(c, 10, "mute"); c.meta:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.meta:SetPoint("RIGHT", c.sr, "LEFT", -6, 0)
-        c.meta:SetWordWrap(false)
-        c.rows = {}
-        for k, def in ipairs({ { "PRIORITY", "lagoonText" }, { "WISHLISTS", "crown" }, { "RESERVED", "sunset" } }) do
-            local lab = W.Text(c, 9, def[2], "bold"); lab:SetPoint("TOPLEFT", 10, -47 - (k - 1) * 16); lab:SetText(def[1])
-            local v = W.Text(c, 11, "text"); v:SetPoint("LEFT", lab, "LEFT", 68, 0); v:SetPoint("RIGHT", c, "RIGHT", -10, 0)
-            v:SetWordWrap(false)
-            c.rows[k] = v
-        end
-        c:SetScript("OnEnter", function(self)
+    U.icols = W.Columns(body, { { "Item", nil }, { "Reserved", 190 }, { "Wishlists", 130 }, { "Priority", 120 }, { "", 64 } })
+    U.icols:SetPoint("TOPLEFT", 20, -66); U.icols:SetPoint("TOPRIGHT", -20, -66)
+    U.items = W.List(body, 42, function(row)
+        if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
+        row.hov = W.Box(row, "raise", nil, 6); row.hov:Hide()
+        row.cell = CreateFrame("Frame", nil, row)
+        row.icon = W.ItemIcon(row.cell, 28); row.icon:SetPoint("LEFT", 0, 0); row.icon:EnableMouse(false)
+        row.n = W.Text(row.cell, 12, "epic", "bold"); row.n:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 1); row.n:SetPoint("RIGHT", -4, 0); row.n:SetWordWrap(false)
+        row.m = W.Text(row.cell, 10, "mute"); row.m:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -2); row.m:SetPoint("RIGHT", -4, 0); row.m:SetWordWrap(false)
+        row.res = W.Text(row, 11, "text"); row.res:SetWordWrap(false)
+        row.wish = W.Text(row, 11, "sub"); row.wish:SetWordWrap(false)
+        row.prio = W.Text(row, 11, "sub"); row.prio:SetWordWrap(false)
+        row.act = CreateFrame("Frame", nil, row)
+        row.star = W.IconButton(row.act, "star", 24); row.star:SetPoint("RIGHT", 0, 0)
+        W.Tip(row.star, "My wishlist", "The council sees your rank when this drops.")
+        row.sr = W.Button(row.act, "SR", 34, 24, "quiet"); row.sr.fontSize = 10; row.sr:SetPoint("RIGHT", row.star, "LEFT", -4, 0)
+        W.Tip(row.sr, "Soft reserve", "Reserve this item for tonight.")
+        row.getLink = function(self) return self.data and PL.Link(self.data.id) end
+        row:SetScript("OnEnter", function(self)
             local d = self.data
             if not d then return end
-            self.box:SetFill("raise", 1)
+            self.hov:Show()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(PL.Link(d.id))
             local int = d.int
             if int.note then GameTooltip:AddLine(" "); GameTooltip:AddLine("Priority note: " .. int.note, 0.37, 0.83, 0.76, true) end
-            if #int.tmb > 0 then
+            if #int.sr > 0 then
                 local t = {}
-                for _, e in ipairs(int.tmb) do t[#t + 1] = e.n .. (e.os and " (OS)" or "") end
-                GameTooltip:AddLine("That's My BiS wishlists: " .. table.concat(t, ", "), 0.85, 0.8, 0.71, true)
+                for _, n in ipairs(int.sr) do local b = SRP and SRP.Bonus(n, d.id) or 0; t[#t + 1] = n .. (b > 0 and (" +" .. b) or "") end
+                GameTooltip:AddLine("Reserved: " .. table.concat(t, ", "), 0.96, 0.64, 0.35, true)
+            end
+            if #int.wish > 0 or #int.tmb > 0 then
+                local t = {}
+                for _, e in ipairs(int.wish) do t[#t + 1] = e.n .. " #" .. e.r end
+                for _, e in ipairs(int.tmb) do t[#t + 1] = e.n .. " (TMB " .. e.o .. (e.os and ", OS" or "") .. ")" end
+                GameTooltip:AddLine("Wishlists: " .. table.concat(t, ", "), 0.85, 0.8, 0.71, true)
             end
             if L.CanEdit() then GameTooltip:AddLine(" "); GameTooltip:AddLine("Right-click: priority list · Shift+right-click: price", 0.6, 0.54, 0.44) end
             GameTooltip:Show()
         end)
-        c:SetScript("OnLeave", function(self) self.box:SetFill("shell", 1); GameTooltip:Hide() end)
-        c:SetScript("OnClick", function(self, button)
+        row:SetScript("OnLeave", function(self) self.hov:Hide(); GameTooltip:Hide() end)
+        row:SetScript("OnClick", function(self, button)
             local d = self.data
             if not d then return end
             if button == "RightButton" then
@@ -322,152 +337,214 @@ local function build(page)
                 W.TryLink(PL.Link(d.id))
             end
         end)
-        return c
-    end
-    local function fillCard(c, d)
-        c.data = d
-        if not d then c:Hide(); return end
-        c:Show()
+    end, function(row, d)
+        U.icols:Layout(row, function(i) return ({ row.cell, row.res, row.wish, row.prio, row.act })[i] end)
+        row.cell:SetHeight(42); row.act:SetHeight(42)
         local link = PL.Link(d.id)
         local int = d.int
         local _, q, ilvl, loc = CC.ItemInfo(link)
         if not q then want(d.id) end
-        c.icon:SetItem(link)
-        c.name:SetText(q and PL.Label(d.id) or (W.Hex("mute") .. "Loading item " .. d.id .. "…|r"))
+        row.icon:SetItem(link)
+        row.n:SetText(q and PL.Label(d.id) or (W.Hex("mute") .. "Loading item " .. d.id .. "…|r"))
         local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-        if qc then c.name:SetTextColor(qc.r, qc.g, qc.b) else c.name:SetTextColor(W.Color("epic")) end
+        if qc then row.n:SetTextColor(qc.r, qc.g, qc.b) else row.n:SetTextColor(W.Color("epic")) end
         local gp, _, _, over = CC.Points.GPCost(link)
         local o = int.override
         local meta = {}
+        if d.boss then meta[#meta + 1] = W.Hex("sub") .. d.boss .. "|r" end
         if loc and loc ~= "" then meta[#meta + 1] = CC.SlotName(loc) end
         if ilvl and ilvl > 0 then meta[#meta + 1] = "ilvl " .. ilvl end
-        if gp then meta[#meta + 1] = (over and W.Hex("sunset") or "") .. CC.FmtPoints(gp) .. " GP" .. (over and "|r" or "") end
+        if gp and CC.GuildSystem.UsesPoints() then meta[#meta + 1] = (over and W.Hex("sunset") or "") .. CC.FmtPoints(gp) .. " GP" .. (over and "|r" or "") end
         if o and o.min then meta[#meta + 1] = W.Hex("sunset") .. "min bid " .. o.min .. "|r" end
-        if int.note then meta[#meta + 1] = W.Hex("lagoonText") .. int.note .. "|r" end
         if d.seen then meta[#meta + 1] = W.Hex("mint") .. "seen dropping|r" end
-        if d.boss then table.insert(meta, 1, W.Hex("sub") .. d.boss .. "|r") end
-        c.meta:SetText(table.concat(meta, " · "))
-        local p = {}
-        for k, n in ipairs(int.prio) do p[#p + 1] = W.Hex("mute") .. k .. ".|r " .. cname(n) end
-        c.rows[1]:SetText(#p > 0 and join(p, 3) or (W.Hex("mute") .. "Open roll|r"))
+        row.m:SetText(table.concat(meta, " · "))
+        row.res:SetText(reserveText(d.id, int, 2))
         local w, named = {}, {}
         for _, e in ipairs(int.wish) do
             if not named[e.n:lower()] then named[e.n:lower()] = true; w[#w + 1] = cname(e.n) .. W.Hex("mute") .. " #" .. e.r .. "|r" end
         end
         for _, e in ipairs(int.tmb) do
-            if not named[e.n:lower()] then named[e.n:lower()] = true; w[#w + 1] = cname(e.n) .. W.Hex("mute") .. " TMB " .. e.o .. "|r" end
+            if not named[e.n:lower()] then named[e.n:lower()] = true; w[#w + 1] = cname(e.n) .. W.Hex("mute") .. " TMB|r" end
         end
-        c.rows[2]:SetText(#w > 0 and join(w, 3) or (W.Hex("mute") .. "Nobody|r"))
-        local r = {}
-        for _, n in ipairs(int.sr) do r[#r + 1] = cname(n) end
-        c.rows[3]:SetText(#r > 0 and join(r, 3) or (W.Hex("mute") .. "Nobody|r"))
-        -- contested items get a warmer edge
-        if claims(int) >= 2 then c.box:SetBorder(0.29, 0.23, 0.13, 1) else c.box:SetBorder("line", 1) end
-        c.star:SetOn(int.mine ~= nil)
-        c.star:SetIcon(int.mine and "star-fill" or "star")
-        c.star:SetScript("OnClick", function() PL.WishToggle(d.id) end)
+        row.wish:SetText(#w > 0 and join(w, 2) or (W.Hex("mute") .. "—|r"))
+        local p = {}
+        for k, n in ipairs(int.prio) do p[#p + 1] = W.Hex("mute") .. k .. ".|r " .. cname(n) end
+        row.prio:SetText(#p > 0 and join(p, 2) or (int.note and (W.Hex("lagoonText") .. int.note .. "|r") or (W.Hex("mute") .. "Open roll|r")))
+        row.star:SetOn(int.mine ~= nil)
+        row.star:SetIcon(int.mine and "star-fill" or "star")
+        row.star:SetScript("OnClick", function() PL.WishToggle(d.id) end)
         local mineSR = false
         for _, n in ipairs(int.sr) do if n == CC.Me() then mineSR = true end end
-        c.sr:SetShown((SR.Active() and not SR.Data().locked) or mineSR)
-        c.sr:SetOn(mineSR)
-        c.sr:SetScript("OnClick", function() SR.Toggle(d.id) end)
-    end
-
-    local CARD_H, GAP = 98, 8
-    local grid = W.List(body, CARD_H, function(row)
-        row:EnableMouse(false)
-        row.a = makeCard(row); row.b = makeCard(row)
-        row.a:SetPoint("TOPLEFT"); row.a:SetPoint("BOTTOMLEFT")
-        row.b:SetPoint("TOPRIGHT"); row.b:SetPoint("BOTTOMRIGHT")
-        row:SetScript("OnSizeChanged", function(self, w)
-            local half = ((w or self:GetWidth() or 700) - GAP) / 2
-            self.a:SetWidth(half); self.b:SetWidth(half)
-        end)
-    end, function(row, pair)
-        local half = ((row:GetWidth() or 700) - GAP) / 2
-        row.a:SetWidth(half); row.b:SetWidth(half)
-        fillCard(row.a, pair[1]); fillCard(row.b, pair[2])
-    end, GAP)
-    grid:SetPoint("TOPLEFT", 24, -80); grid:SetPoint("BOTTOMRIGHT", -18, 16)   -- below the search box and its hint line
-    local empty = W.Text(body, 12, "mute", "body", "CENTER")
-    empty:SetPoint("TOPLEFT", grid, "TOPLEFT", 20, -40); empty:SetPoint("RIGHT", grid, "RIGHT", -20, 0); empty:SetWordWrap(true)
-    -- search every raid's loot by item, boss or player
-    local search = W.Input(body, 200, "Search items, bosses, players", nil, function(t)
-        query = CC.Trim(t or ""):lower()
-        refresh()
+        row.sr:SetShown((SR.Active() and not SR.Data().locked) or mineSR)
+        row.sr:SetOn(mineSR)
+        row.sr:SetScript("OnClick", function() SR.Toggle(d.id) end)
     end)
-    search:SetPoint("TOPRIGHT", -18, -16)
-    searchBox = search
-    W.Tip(search, "Search the loot plan", "Item names, bosses, and players on a priority list, a wishlist or a reserve, in every raid. Empty it to go back to the boss.")
-    local hint = W.Text(body, 10, "mute", "body", "RIGHT"); hint:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -4)
-    bsub:SetPoint("RIGHT", search, "LEFT", -12, 0)
+    U.items:SetPoint("TOPLEFT", U.icols, "BOTTOMLEFT", 0, -4); U.items:SetPoint("BOTTOMRIGHT", -20, 14)
+    U.empty = W.Text(body, 12, "mute", "body", "CENTER")
+    U.empty:SetPoint("TOPLEFT", 40, -140); U.empty:SetPoint("RIGHT", -40, 0); U.empty:SetWordWrap(true)
+
+    ------------------------------------------------------------------
+    -- the Raiders tab
+    ------------------------------------------------------------------
+    U.rcols = W.Columns(body, { { "Raider", 160 }, { "Soft reserve", nil }, { "SR+", 150 }, { "Wishlist", 220 } })
+    U.rcols:SetPoint("TOPLEFT", 20, -66); U.rcols:SetPoint("TOPRIGHT", -20, -66)
+    U.raiders = W.List(body, 34, function(row)
+        if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
+        row.hov = W.Box(row, "raise", nil, 6); row.hov:Hide()
+        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 12, "epic", "bold"), W.Text(row, 11, "sub"), W.Text(row, 11, "sub") }
+        for _, c in ipairs(row.cells) do c:SetWordWrap(false) end
+        row:SetScript("OnEnter", function(self) self.hov:Show() end)
+        row:SetScript("OnLeave", function(self) self.hov:Hide() end)
+        row.getLink = function(self) return self.data and self.data.item and PL.Link(self.data.item) end
+        row:SetScript("OnClick", function(self)
+            local d = self.data
+            if not (d and L.CanEdit() and SRP and SRP.On()) then return end
+            local item = d.item or (d.plus and d.plus.i)
+            if not item then CC.Print(d.name .. " has no reserve to count SR+ for."); return end
+            W.Prompt("SR+ · " .. d.name, ("Raids counted for %s. The bonus is %d × %d."):format(PL.Label(item), CC.GuildSystem.Plus().step, d.plus and d.plus.n or 0),
+                tostring(d.plus and d.plus.n or 0), "Save", function(v)
+                    local n = tonumber(v)
+                    if n and n >= 0 then SRP.Set(d.name, item, n) end
+                end)
+        end)
+    end, function(row, d)
+        U.rcols:Layout(row, function(i) return row.cells[i] end)
+        row.cells[1]:SetText(cname(d.name) .. (d.signed and (W.Hex("mute") .. "  " .. d.signed .. "|r") or ""))
+        row.cells[2]:SetText(d.item and PL.Label(d.item) or (W.Hex("mute") .. "No reserve|r"))
+        local pl = d.plus
+        if pl and SRP.On() then
+            local same = d.item == nil or pl.i == d.item
+            row.cells[3]:SetText(same and ((pl.bonus > 0 and (W.Hex("mint") .. "+" .. pl.bonus .. "|r") or (W.Hex("dim") .. "new|r")) ..
+                W.Hex("mute") .. " · " .. pl.n .. " raid" .. (pl.n == 1 and "" or "s") .. "|r")
+                or (W.Hex("sunset") .. "changed: starts over|r"))
+        else
+            row.cells[3]:SetText(W.Hex("mute") .. (SRP and SRP.On() and (d.item and "new" or "—") or "—") .. "|r")
+        end
+        local w = {}
+        for k, i in ipairs(d.wish or {}) do if k > 3 then w[#w + 1] = W.Hex("mute") .. "+" .. (#d.wish - 3) .. "|r"; break end; w[#w + 1] = PL.Label(i) end
+        row.cells[4]:SetText(#w > 0 and table.concat(w, ", ") or (W.Hex("mute") .. "—|r"))
+    end)
+    U.raiders:SetPoint("TOPLEFT", U.rcols, "BOTTOMLEFT", 0, -4); U.raiders:SetPoint("BOTTOMRIGHT", -20, 14)
+
+    local function fillRaiders(x)
+        local map, source, night = reservesFor(x)
+        local names = {}
+        local function add(n) if n and not names[n] then names[n] = { name = n } end return names[n] end
+        if night then
+            for n, a in pairs(night.ans or {}) do
+                if a.s == "coming" or a.s == "late" then add(n).signed = a.s == "late" and "late" or nil end
+            end
+        end
+        for n, ids in pairs(map) do add(n).item = ids[1] end
+        if SRP and SRP.On() then for n in pairs(L.State().srp or {}) do local r = SRP.Of(n); if r and x then for _, b in ipairs(x.bosses) do for _, i in ipairs(b.items) do if i == r.i then add(n) end end end end end end
+        local items = {}
+        if x then for _, b in ipairs(x.bosses) do for _, i in ipairs(b.items) do items[i] = true end end end
+        local rows = {}
+        for n, d in pairs(names) do
+            d.plus = SRP and SRP.Of(n)
+            local list = n == CC.Me() and PL.MyWish() or (PL.seen and PL.seen[n]) or {}
+            d.wish = {}
+            for _, i in ipairs(list) do if items[i] then d.wish[#d.wish + 1] = i end end
+            if query == "" or n:lower():find(query, 1, true) or (d.item and (PL.Label(d.item) or ""):lower():find(query, 1, true)) then rows[#rows + 1] = d end
+        end
+        table.sort(rows, function(a, b)
+            local ab, bb = a.plus and a.plus.bonus or -1, b.plus and b.plus.bonus or -1
+            if (a.item ~= nil) ~= (b.item ~= nil) then return a.item ~= nil end
+            if ab ~= bb then return ab > bb end
+            return a.name < b.name
+        end)
+        U.raiders:SetData(rows)
+        U.tag:Hide()
+        U.bn:SetText("Raiders")
+        U.bsub:SetText(("%d raider%s%s"):format(#rows, #rows == 1 and "" or "s",
+            source == "list" and " · reserves from the open list" or (night and (" · reserves from Sign-ups, " .. date("%a ", night.t) .. CC.Clock(night.t)) or " · no raid posted yet")))
+        U.hint:SetText((L.CanEdit() and SRP and SRP.On()) and "Click a raider to set their SR+ count by hand." or "")
+        U.empty:SetText(#rows == 0 and "Nobody yet. Reserves show here once raiders sign up for this raid with a reserve, or soft reserves open." or "")
+    end
 
     refresh = function()
         if not page:IsVisible() then return end
         local insts = PL.Instances()
         local zone = GetInstanceInfo and GetInstanceInfo() or nil
         if not selInst or not PL.Find(selInst) then
-            selInst = (PL.Find(zone) and zone) or (insts[1] and insts[1].name)
+            local zx = PL.Find(zone)
+            selInst = (zx and zx.name) or (insts[1] and insts[1].name)
         end
-        if strip.inst ~= selInst then strip.inst = selInst; strip.offset = 0 end
         local x = PL.Find(selInst)
-        local here = x and zone == x.name
+        local here = x and PL.Find(zone) == x
         local mrows = {}
-        for _, inst in ipairs(insts) do mrows[#mrows + 1] = { name = inst.name, kind = inst.kind, here = inst.name == zone } end
-        local ordered = {}
-        for _, m in ipairs(mrows) do if m.here then ordered[#ordered + 1] = m end end
-        for _, m in ipairs(mrows) do if not m.here then ordered[#ordered + 1] = m end end
-        menuList:SetData(ordered)
-        menu:SetHeight(math.min(360, #ordered * 32 + 18))
-        raidBtn:SetLabel(x and x.name or "No loot tables")
+        for _, inst in ipairs(insts) do mrows[#mrows + 1] = { name = inst.name, kind = inst.kind, here = PL.Find(zone) == inst } end
+        U.menuList:SetData(mrows)
+        U.menu:SetHeight(math.min(360, #mrows * 32 + 18))
+        U.raidBtn:SetLabel(x and x.name or "No loot tables")
+        U.tabs:Select(tab)
+        U.filter:Select(filter)
 
-        -- killed tonight, and the next boss
         local dead = {}
         for _, b in ipairs(CC.RaidNight.Tonight().bosses or {}) do dead[(b.name or ""):lower()] = b.t end
         local nb = x and PL.NextBoss(x, dead)
         local killed = 0
         if x then for _, b in ipairs(x.bosses) do if dead[b.name:lower()] then killed = killed + 1 end end end
         if x and (not selBoss or not x.byBoss[selBoss]) then selBoss = nb and nb.name or (x.bosses[1] and x.bosses[1].name) end
-        head.sub:SetText(x and (("%s · %s · %d of %d down"):format(x.name, here and "tonight" or "planning ahead", killed, #x.bosses)) or "No loot tables yet")
+        local sysName = CC.DB().system == "sr" and (SRP and SRP.On() and " · SR+" or " · soft reserve") or ""
+        U.head.sub:SetText(x and (("%s%s · %s · %d of %d down"):format(x.name, sysName, here and "tonight" or "planning ahead", killed, #x.bosses)) or "No loot tables yet")
 
-        -- the strip
-        local bosses = x and x.bosses or {}
-        local avail = (strip:GetWidth() or 1000) - 48
-        local bw = math.max(116, avail / math.max(1, #bosses))
-        local fit = math.max(1, math.floor((avail + 1) / bw))
-        strip.offset = math.max(0, math.min(strip.offset, #bosses - fit))
-        for k, b in ipairs(bosses) do
-            local btn = bossButton(k)
-            local slot = k - strip.offset
-            btn:SetShown(slot >= 1 and slot <= fit)
-            btn:ClearAllPoints(); btn:SetPoint("LEFT", strip, "LEFT", 24 + (slot - 1) * bw, -2); btn:SetWidth(bw - 6)
+        -- the boss list
+        local brows = {}
+        for k, b in ipairs(x and x.bosses or {}) do
             local isDead, isNext = dead[b.name:lower()] ~= nil, (nb == b and here)
-            btn.boss, btn.full = b.name, b.name
-            btn.on = b.name == selBoss
-            if btn.on then btn.box:Show(); btn.box:SetFill("lagoonDeep", 1); btn.box:SetBorder("lagoon", 1) else btn.box:Hide() end
-            btn.name:SetText(b.name)
-            btn.name:SetTextColor(W.Color(isDead and "mute" or "text"))
-            btn.state:SetText(isDead and ("Killed " .. date("%H:%M", dead[b.name:lower()])) or (isNext and "Next" or (#b.items .. " items")))
-            btn.state:SetTextColor(W.Color(isNext and "sunset" or (isDead and "mute" or "dim")))
-            btn.dot.t:SetText(isDead and "" or tostring(k))
-            btn.dot.check:SetShown(isDead)
-            if isNext then btn.dot.box:SetFill("sunset", 1); btn.dot.box:SetBorder(0, 0, 0, 0); btn.dot.t:SetTextColor(W.Color("husk"))
-            else btn.dot.box:SetFill(isDead and "raise" or "shell", 1); btn.dot.box:SetBorder("border", 1); btn.dot.t:SetTextColor(W.Color("sub")) end
+            local nres = 0
+            for _, i in ipairs(b.items) do if #(SR.For(i)) > 0 then nres = nres + 1 end end
+            brows[#brows + 1] = { k = k, name = b.name, dead = isDead, next = isNext,
+                state = isDead and ("Killed " .. date("%H:%M", dead[b.name:lower()])) or ((isNext and "Next · " or "") .. #b.items .. " items" .. (nres > 0 and (" · " .. nres .. " reserved") or "")) }
         end
-        for k = #bosses + 1, #strip.buttons do strip.buttons[k]:Hide() end
+        U.bosses:SetData(brows)
 
-        -- the picked boss
+        -- soft reserves box
+        local showSR = CC.DB().system == "sr" or CC.DB().system == "hybrid" or SR.Active()
+        U.res:SetShown(showSR)
+        U.bosses:ClearAllPoints(); U.bosses:SetPoint("TOPLEFT", 10, -118); U.bosses:SetPoint("BOTTOMRIGHT", -10, showSR and 150 or 14)
+        local r = SR.Data()
+        U.rc:SetText(SRP and SRP.On() and "SOFT RESERVES · SR+" or "SOFT RESERVES")
+        if r.id then
+            U.rp:Set(r.locked and "LOCKED" or "OPEN", W.Color(r.locked and "coral" or "mint")); U.rp:Show()
+            local players = SR.Count()
+            local my = {}
+            for _, i in ipairs(SR.Mine()) do
+                local b = SRP and SRP.Bonus(CC.Me(), i) or 0
+                my[#my + 1] = W.Hex("epic") .. PL.Label(i) .. "|r" .. (b > 0 and (W.Hex("mint") .. " +" .. b .. "|r") or "")
+            end
+            U.rt:SetText(("%d each · %d reserved. Yours: %s"):format(r.max or 1, players, #my > 0 and table.concat(my, ", ") or (W.Hex("mute") .. "none yet|r")))
+        else
+            U.rp:Hide()
+            U.rt:SetText("Not open. Raiders can reserve when they sign up; the raid leader opens the list on the night.")
+        end
+        U.manage:SetLabel((SR.CanRun() and not r.id) and "Open soft reserves" or "Manage reserves")
+        U.share:SetUsable(L.CanEdit()); U.tmb:SetUsable(L.CanEdit())
+
+        -- the right side: one tab or the other
+        local bossTab = tab == "bosses"
+        U.icols:SetShown(bossTab); U.items:SetShown(bossTab)
+        U.rcols:SetShown(not bossTab); U.raiders:SetShown(not bossTab)
+        U.bossCap:SetText(bossTab and "BOSSES" or "BOSSES · pick on the Bosses tab")
+        if not bossTab then fillRaiders(x); return end
+
         local boss = x and x.byBoss[selBoss]
         local bossDead = boss and dead[boss.name:lower()] ~= nil
         local bossNext = boss and nb == boss and here
-        if boss then
-            tag:Show()
-            tag:Set(bossNext and "NEXT UP" or (bossDead and "KILLED" or (here and "LATER" or "BOSS")), W.Color(bossNext and "sunset" or (bossDead and "mute" or "dim")))
-        else tag:Hide() end
-        bn:SetText(boss and boss.name or "")
-        local cards, wanted, seen = {}, 0, 0
+        U.tag:Show()
+        U.tag:Set(bossNext and "NEXT UP" or (bossDead and "KILLED" or (here and "LATER" or "BOSS")), W.Color(bossNext and "sunset" or (bossDead and "mute" or "dim")))
+        U.bn:SetText(boss and boss.name or "")
+        local mineRes = {}
+        for _, i in ipairs(SR.Mine()) do mineRes[i] = true end
+        local function keep(i, int)
+            if filter == "reserved" then return #int.sr > 0 end
+            if filter == "mine" then return int.mine ~= nil or mineRes[i] or false end
+            return true
+        end
+        local rows, wanted, seen, reserved = {}, 0, 0, 0
         if query ~= "" then
-            -- every raid, every boss: items whose name, boss or interested players match
             local found = {}
             for _, inst in ipairs(insts) do
                 for _, b in ipairs(inst.bosses) do
@@ -487,76 +564,46 @@ local function build(page)
                                     for _, e in ipairs(list) do if e.n:lower():find(query, 1, true) then hit = true end end
                                 end
                             end
-                            if hit then
+                            if hit and keep(i, int) then
                                 found[i] = true
                                 if claims(int) > 0 then wanted = wanted + 1 end
-                                cards[#cards + 1] = { id = i, int = int, seen = b.src and b.src[i] == "seen", boss = b.name .. (#insts > 1 and (" · " .. inst.name) or "") }
+                                rows[#rows + 1] = { id = i, int = int, seen = b.src and b.src[i] == "seen", boss = b.name .. (#insts > 1 and (" · " .. inst.name) or "") }
                             end
                         end
                     end
                 end
             end
-            tag:Hide()
-            bn:SetText("Search")
-            bsub:SetText(("%d item%s for \"%s\"%s"):format(#cards, #cards == 1 and "" or "s", query, wanted > 0 and (" · " .. wanted .. " with a plan") or ""))
+            U.tag:Hide()
+            U.bn:SetText("Search")
+            U.bsub:SetText(("%d item%s for \"%s\"%s"):format(#rows, #rows == 1 and "" or "s", query, wanted > 0 and (" · " .. wanted .. " with a plan") or ""))
         else
             for _, i in ipairs(boss and boss.items or {}) do
                 local int = PL.Interest(i)
-                if claims(int) > 0 then wanted = wanted + 1 end
-                local isSeen = boss.src and boss.src[i] == "seen"
-                if isSeen then seen = seen + 1 end
-                cards[#cards + 1] = { id = i, int = int, seen = isSeen }
-            end
-            bsub:SetText(boss and (("%d item%s · %d with a plan%s"):format(#cards, #cards == 1 and "" or "s", wanted,
-                seen > 0 and (" · " .. seen .. " seen dropping") or "")) or "")
-        end
-        local rows2 = {}
-        for k = 1, #cards, 2 do rows2[#rows2 + 1] = { cards[k], cards[k + 1] } end
-        grid:SetData(rows2)
-        empty:SetText(not x and "No loot tables yet. They come from FojjiCore's Codex and Dungeon Journal, and from loot Zugnomics sees in sessions."
-            or (#cards == 0 and query ~= "" and "Nothing matches. Items still loading are found once the game has them, so try again in a moment.")
-            or (#cards == 0 and "No loot known for this boss yet. Zugnomics learns it the first time it drops, from anyone in the guild with the addon, and shares it with everyone." or ""))
-        hint:SetText(L.CanEdit() and "Right-click a card: priority · Shift+right-click: price" or "")
-
-        -- your night: my wishlist items still to drop here, in kill order
-        local list, listed = {}, {}
-        if x then
-            for _, b in ipairs(x.bosses) do
-                if not dead[b.name:lower()] then
-                    for _, i in ipairs(b.items) do
-                        local rank = not listed[i] and PL.MyRank(i)
-                        if rank then
-                            listed[i] = true
-                            local pr = PL.PrioRank(i, CC.Me())
-                            local stake = pr == 1 and "you have priority" or (pr and ("priority #" .. pr) or "no priority set")
-                            list[#list + 1] = { id = i, rank = rank, inst = x.name, boss = b.name,
-                                where = b.name .. ((nb == b and here) and " · next" or "") .. " · " .. stake }
-                        end
-                    end
+                if #int.sr > 0 then reserved = reserved + 1 end
+                if keep(i, int) then
+                    if claims(int) > 0 then wanted = wanted + 1 end
+                    local isSeen = boss.src and boss.src[i] == "seen"
+                    if isSeen then seen = seen + 1 end
+                    rows[#rows + 1] = { id = i, int = int, seen = isSeen }
                 end
             end
+            -- reserved and wanted items first
+            table.sort(rows, function(a, b)
+                local ar, br = #a.int.sr, #b.int.sr
+                if (ar > 0) ~= (br > 0) then return ar > 0 end
+                local ac, bc = claims(a.int), claims(b.int)
+                if ac ~= bc then return ac > bc end
+                return a.id < b.id
+            end)
+            U.bsub:SetText(boss and (("%d item%s · %d reserved · %d with a plan%s"):format(#(boss.items), #boss.items == 1 and "" or "s", reserved, wanted,
+                seen > 0 and (" · " .. seen .. " seen dropping") or "")) or "")
         end
-        mine:SetData(list)
-        mineEmpty:SetText(#list == 0 and "Nothing on your wishlist drops here. Star an item to add it." or "")
-
-        -- soft reserves: only for guilds that use them, or while a list is open
-        local showSR = CC.DB().system == "sr" or SR.Active()
-        res:SetShown(showSR)
-        mine:ClearAllPoints(); mine:SetPoint("TOPLEFT", 14, -70); mine:SetPoint("BOTTOMRIGHT", -14, showSR and 168 or 16)
-        local r = SR.Data()
-        if r.id then
-            rp:Set(r.locked and "LOCKED" or "OPEN", W.Color(r.locked and "coral" or "mint")); rp:Show()
-            local players = SR.Count()
-            local my = {}
-            for _, i in ipairs(SR.Mine()) do my[#my + 1] = W.Hex("epic") .. PL.Label(i) .. "|r" end
-            rt:SetText(("%d per player · %d reserved. Yours: %s"):format(r.max or 1, players, #my > 0 and table.concat(my, ", ") or (W.Hex("mute") .. "none yet|r")))
-        else
-            rp:Hide()
-            rt:SetText("Not open. The raid leader opens soft reserves from here.")
-        end
-        manage:SetLabel((SR.CanRun() and not r.id) and "Open soft reserves" or "Manage reserves")
-        share:SetUsable(L.CanEdit())
-        tmb:SetUsable(L.CanEdit())
+        U.items:SetData(rows)
+        U.empty:SetText(not x and "No loot tables yet. They come from FojjiCore's Codex and Dungeon Journal, and from loot Zugnomics sees in sessions."
+            or (#rows == 0 and query ~= "" and "Nothing matches. Items still loading are found once the game has them, so try again in a moment.")
+            or (#rows == 0 and filter ~= "all" and "Nothing here with this filter.")
+            or (#rows == 0 and "No loot known for this boss yet. Zugnomics learns it the first time it drops, from anyone in the guild with the addon, and shares it with everyone." or ""))
+        U.hint:SetText(L.CanEdit() and "Right-click an item: priority list · Shift+right-click: price" or "Shift-click an item to link it")
     end
     page.refresh = refresh
     return refresh
@@ -570,6 +617,7 @@ CC:On("WISH", upd)
 CC:On("RESERVE", upd)
 CC:On("RAIDNIGHT", upd)
 CC:On("LEDGER", upd)
+CC:On("SIGNUPS", upd)
 
 -- /zug plan <text>: open the loot plan searching for it
 function CC.PlanSearch(text)

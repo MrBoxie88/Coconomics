@@ -517,12 +517,24 @@ local function build(page)
                 end
             end)
         end),
+        tool("Import", "Import softres.it: paste the raid's CSV export. Each reserve goes onto that raider's sign-up.", function(e)
+            W.Paste("Import softres.it", "softres.it › your raid › CSV export, pasted here. Each reserve goes onto that raider's sign-up for " .. e.title ..
+                "; guild members who haven't answered are signed up as coming.", "Import", function(text)
+                local items, people, signed, missing = SU.ImportSoftres(e.id, text)
+                if not items then return W.Hex("coral") .. (people or "Couldn't read that.") .. "|r" end
+                CC.Print(("softres.it: %d reserve%s for %d raider%s%s."):format(items, items == 1 and "" or "s", people, people == 1 and "" or "s",
+                    signed > 0 and (", " .. signed .. " signed up") or ""))
+                if #missing > 0 then CC.Print(W.Hex("sunset") .. "Not in the guild or the sign-ups:|r " .. table.concat(missing, ", ") .. " · Add player, then import again.") end
+                return nil
+            end)
+        end),
         tool("Edit", "Change the raid, day, time, size, roles or note. Answers stay.", function(e) CC.OpenPostRaid(e.id, nil, function() refresh() end) end),
         tool("Delete", "Remove this raid for everyone.", function(e)
             W.Confirm("Delete raid", ("Delete %s on %s for everyone?"):format(e.title, date("%A %b %d", e.t)), "Delete", function() SU.Delete(e.id); selId = nil; refresh() end)
         end),
     }
-    P.tools[6].label:SetTextColor(W.Color("coral")); P.tools[6].textRGB = { W.Color("coral") }
+    P.del = P.tools[#P.tools]
+    P.del.textRGB = { W.Color("coral") }; P.del:Paint()
     P.empty = W.Text(side, 12, "mute", "body", "CENTER"); P.empty:SetPoint("TOP", 0, -60); P.empty:SetPoint("LEFT", 20, 0); P.empty:SetPoint("RIGHT", -20, 0)
     P.empty:SetWordWrap(true)
 
@@ -660,7 +672,7 @@ local function build(page)
         y = y + 6
         local c = SU.Counts(e)
         local noAns = L.CanEdit() and #SU.NoAnswerOnline(e) or nil
-        local bottom = (side:GetHeight() or 570) - (L.CanEdit() and (14 + 2 * 32 + 6) or 14)
+        local bottom = (side:GetHeight() or 570) - (L.CanEdit() and (14 + 3 * 32 + 6) or 14)
         if L.CanEdit() then
             -- standby, with a way to move people in
             if #lu.sb > 0 then
@@ -687,8 +699,8 @@ local function build(page)
             for k, b in ipairs(P.tools) do
                 local r, col = math.floor((k - 1) / 3), (k - 1) % 3
                 b:SetWidth(tw)
-                b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", 14 + col * (tw + 4), 14 + (1 - r) * 32)
-                b:SetUsable(not past or k == 6)
+                b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", 14 + col * (tw + 4), 14 + (2 - r) * 32)
+                b:SetUsable(not past or b == P.del)
                 b:Show()
             end
             P.tools[3]:SetLabel(noAns and noAns > 0 and ("Remind " .. noAns) or "Remind")

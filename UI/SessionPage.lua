@@ -79,6 +79,8 @@ local function candidates(s, it)
             row.roll = row.c and (row.c.r == "ROLL" or row.c.r == "OSROLL") and row.c.roll or nil
             row.reserved = false
             for _, n in ipairs(it.sr or {}) do if n:lower() == row.name:lower() then row.reserved = true end end
+            row.bonus = row.reserved and CC.SRPlus and CC.SRPlus.Bonus(row.name, it.link) or 0
+            row.total = row.roll and (row.roll + row.bonus) or nil
             local counts = (it.sr and #it.sr > 0) and not row.reserved
             row.rank = (row.roll and not counts) and ((row.reserved or row.key == "ROLL") and 0 or 1) or (row.reserved and 2 or 3)
         end
@@ -94,7 +96,7 @@ local function candidates(s, it)
             if a.pr ~= b.pr then return a.pr > b.pr end
         elseif mode == "sr" then
             if a.rank ~= b.rank then return a.rank < b.rank end
-            if (a.roll or 0) ~= (b.roll or 0) then return (a.roll or 0) > (b.roll or 0) end
+            if (a.total or 0) ~= (b.total or 0) then return (a.total or 0) > (b.total or 0) end
             if a.prio ~= b.prio then return a.prio < b.prio end
         else
             if a.prio ~= b.prio then return a.prio < b.prio end
@@ -405,8 +407,9 @@ local function build(page)
             row.cells[4]:SetText(wants and (W.Hex("dim") .. ("%.2f"):format(d.ep / math.max(1, d.gp + charge)) .. "|r") or dash)
         elseif mode == "sr" then
             local counts = not (it.sr and #it.sr > 0) or d.reserved
-            row.cells[5]:SetText(d.roll and (W.Hex(counts and (d.name == P.suggest and "lagoonText" or "text") or "mute") .. d.roll .. "|r") or dash)
-            row.cells[6]:SetText(d.reserved and (W.Hex("sunset") .. "Reserved|r") or dash)
+            row.cells[5]:SetText(d.roll and (W.Hex(counts and (d.name == P.suggest and "lagoonText" or "text") or "mute") .. d.roll ..
+                ((d.bonus or 0) > 0 and (W.Hex("mint") .. "+" .. d.bonus .. "|r") or "") .. "|r") or dash)
+            row.cells[6]:SetText(d.reserved and (W.Hex("sunset") .. ((d.bonus or 0) > 0 and ("SR+ " .. d.bonus) or "Reserved") .. "|r") or dash)
             row.cells[7]:SetText(tostring(d.won))
         else
             if mode == "hybrid" then

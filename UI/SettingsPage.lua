@@ -161,6 +161,17 @@ local function build(page)
     local hc = W.Switch(body, function(v) R.hybridCharge = v end)
     hyb:Row("Charge the winner", "GP from the formula, or a DKP price you set", hc)
 
+    -- soft reserve: SR or SR+, for the whole guild
+    x.srC = W.Card(body, "Soft reserve", "SR+ adds a growing bonus to reserve rolls for raiders who keep reserving the same item.")
+    x.srKind = W.Segmented(body, { { "sr", "SR" }, { "plus", "SR+" } }, function(k) CC.GuildSystem.SetPlus({ on = k == "plus" }); page.refresh() end, 32)
+    x.srC:Row("Kind", "Plain reserves, or reserves that build a bonus", x.srKind)
+    x.srMax = W.Stepper(body, 1, 5, 1, function(v) CC.GuildSystem.SetPlus({ max = v }) end)
+    x.srC:Row("Reserves each", "Items each raider may reserve", x.srMax)
+    x.srStep = W.Stepper(body, 1, 100, 1, function(v) CC.GuildSystem.SetPlus({ step = v }); page.refresh() end, function(v) return "+" .. v end)
+    x.rSrStep = x.srC:Row("Bonus per raid", "Each raid they signed up for and came to with the same reserve", x.srStep)
+    x.srCap = W.Stepper(body, 1, 500, 5, function(v) CC.GuildSystem.SetPlus({ cap = v }) end, function(v) return "+" .. v end)
+    x.rSrCap = x.srC:Row("Bonus can reach", "Back to zero when they win it or reserve something else", x.srCap)
+
     local RS = CC.RaidNight.Settings()
     local night = W.Card(body, "Raid night", "Written by one officer in the raid, so nothing is paid twice.")
     local autoBoss = W.Switch(body, function(v) RS.autoBoss = v end)
@@ -293,7 +304,10 @@ local function build(page)
                 or (sys == "sr" and "'sr [item]', '1 roll'" or "'1 need', '1 greed'")))
         end
         night.desc:SetText(cur and "Written by one officer in the raid, so nothing is paid twice." or "Start time, sign-ups and invites. Attendance is still saved.")
-        for _, card in ipairs({ council, points, night, io, ml, answers, x.off }) do card:Relayout() end
+        local plus = CC.GuildSystem.Plus()
+        show(x.rSrStep, plus.on); show(x.rSrCap, plus.on)
+        for _, card in ipairs({ council, points, night, io, ml, answers, x.off, x.srC }) do card:Relayout() end
+        x.srC:SetShown(not locked and (sys == "sr" or sys == "hybrid"))
         dkp:SetShown(not locked and sys == "dkp"); epgp:SetShown(not locked and (sys == "epgp" or (sys == "hybrid" and R.hybridPoints == "epgp"))); hyb:SetShown(not locked and sys == "hybrid")
         for _, card in ipairs({ council, ml, night, io }) do card:SetShown(not locked) end
         points:SetShown(not locked and cur ~= nil)
@@ -303,6 +317,7 @@ local function build(page)
         else
             if sys == "dkp" then place(dkp, 1) end
             if sys == "hybrid" then place(hyb, 1) end
+            if x.srC:IsShown() then place(x.srC, 1) end
             if epgp:IsShown() then place(epgp, 2) end
             place(council, 1); place(answers, 2); place(ml, 2); place(look, 1)
             if points:IsShown() then place(points, y1 <= y2 and 1 or 2) end
@@ -362,6 +377,8 @@ local function build(page)
         scaleGP:SetValue(R.gpScale); osPct:SetValue(R.offspecPct)
         example:SetText(CC.FmtPoints(R.gpScale * 2 ^ (81 / 26) * 2) .. " GP")
         hp:Select(R.hybridPoints); hc:SetValue(R.hybridCharge)
+        local plus = CC.GuildSystem.Plus()
+        x.srKind:Select(plus.on and "plus" or "sr"); x.srMax:SetValue(plus.max); x.srStep:SetValue(plus.step); x.srCap:SetValue(plus.cap)
         autoBoss:SetValue(RS.autoBoss); bossDKP:SetValue(RS.bossDKP); bossEP:SetValue(RS.bossEP); benchPct:SetValue(RS.benchPct)
         autoOn:SetValue(RS.autoOnTime); startAt:SetValue(RS.startTime); onDKP:SetValue(RS.onTimeDKP); onEP:SetValue(RS.onTimeEP); word:SetValue(RS.benchWord)
         local GSr = CC.GuildSystem

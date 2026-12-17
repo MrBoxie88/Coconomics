@@ -5,7 +5,7 @@ local L = CC.Ledger
 -- Ledger: every point change, who made it and why; officers award points on the right.
 local TAGS = {
     award = { "Award", "mint" }, item = { "Item", "epic" }, decay = { "Decay", "sub" },
-    undo = { "Undo", "mute" }, alt = { "Alt", "lagoonText" }, penalty = { "Penalty", "coral" },
+    undo = { "Undo", "mute" }, alt = { "Alt", "lagoonText" }, penalty = { "Penalty", "coral" }, srp = { "SR+", "sunset" },
 }
 local REASONS = { "Boss kill", "On time", "Full clear", "Standby", "Penalty", "Manual" }
 local QUICK = { 5, 10, 25, -10 }
