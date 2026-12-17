@@ -272,6 +272,62 @@ function PL.WishMove(item, delta)
 end
 function PL.WishToggle(item) if PL.MyRank(item) then PL.WishRemove(item) else PL.WishAdd(item) end end
 
+-- FojjiCore's BiS Manager: this character's BiS plans, with the items from the open raids in each
+-- (slot order, only the item planned for each slot, not the backups behind it)
+function PL.FojjiBiS()
+    local F = CC.Fojji()
+    local DJ = F and F.DJ
+    local G = DJ and DJ.Gear
+    if not (G and G.GROUPS) then return nil end
+    local o = DJ.char
+    local all = o and o.bisLists
+    if type(all) ~= "table" then
+        local ok, l = pcall(G.Lists)
+        all = ok and l or nil
+    end
+    if type(all) ~= "table" then return {} end
+    local drops = {}
+    for _, x in ipairs(PL.Instances()) do
+        for _, b in ipairs(x.bosses) do for _, i in ipairs(b.items) do drops[i] = x.name end end
+    end
+    local specNames = {}
+    pcall(function() for _, sp in ipairs(G.Specs()) do specNames[sp.key] = sp.name end end)
+    local out = {}
+    for k, l in ipairs(all) do
+        local ids, have, total = {}, {}, 0
+        for _, g in ipairs(G.GROUPS) do
+            local picks = type(l.picks) == "table" and l.picks[g.key] or {}
+            for n = 1, math.min(#g.slots, #picks) do
+                local i = tonumber(picks[n])
+                if i and not g.flavour then
+                    total = total + 1
+                    if drops[i] and not have[i] then have[i] = true; ids[#ids + 1] = i end
+                end
+            end
+        end
+        if total > 0 then
+            out[#out + 1] = { name = l.name or "BiS", spec = l.spec and (specNames[l.spec] or l.spec), phase = l.phase or 1,
+                active = k == (o and tonumber(o.bisActive)), ids = ids, total = total }
+        end
+    end
+    table.sort(out, function(a, b) if a.active ~= b.active then return a.active end return false end)
+    return out
+end
+
+-- put a BiS plan's raid items on my wishlist, in slot order; replace starts the wishlist over
+function PL.ImportBiS(plan, replace)
+    local w = PL.MyWish()
+    if replace then for k = #w, 1, -1 do w[k] = nil end end
+    local added, had = 0, 0
+    for _, i in ipairs(plan.ids) do
+        if PL.MyRank(i) then had = had + 1
+        elseif #w >= 40 then break
+        else w[#w + 1] = i; added = added + 1 end
+    end
+    CC:Fire("WISH"); shareWish()
+    return added, had, #plan.ids - added - had
+end
+
 -- other raiders' wishlists, as they send them
 PL.seen = {}
 function PL.Wishers(item)

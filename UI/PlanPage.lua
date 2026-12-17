@@ -62,6 +62,54 @@ local function importTMB()
         end)
 end
 
+-- import a BiS plan from FojjiCore's BiS Manager onto my wishlist
+local bisWin
+local function openBiS()
+    local plans = PL.FojjiBiS()
+    if not plans then CC.Print("FojjiCore BiS Manager isn't loaded."); return end
+    if not bisWin then
+        local f = W.Window("ZugnomicsBiSImport", 480, 460)
+        bisWin = f
+        f:SetFrameStrata("DIALOG")
+        f:DragBy(f)
+        local t = W.Text(f, 19, "text", "head"); t:SetPoint("TOPLEFT", 22, -20); t:SetText("Import BiS from FojjiCore")
+        local x = W.CloseButton(f); x:SetPoint("TOPRIGHT", -12, -12); x:SetScript("OnClick", function() f:Hide() end)
+        f.sub = W.Text(f, 11, "dim"); f.sub:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -6); f.sub:SetPoint("RIGHT", -24, 0)
+        f.sub:SetWordWrap(true); f.sub:SetJustifyH("LEFT")
+        f.sub:SetText("Pick one of your BiS plans. The items from Barrow Deeps, Hyjal and Onyxia go on your wishlist in slot order; items from dungeons, crafting and vendors are left out.")
+        f.rep = W.Switch(f); f.rep:SetPoint("BOTTOMLEFT", 22, 22); f.rep:SetValue(false)
+        local rl = W.Text(f, 12, "sub"); rl:SetPoint("LEFT", f.rep, "RIGHT", 10, 0); rl:SetText("Replace my wishlist (otherwise added after it)")
+        f.list = W.List(f, 52, function(row)
+            row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
+            row.n = W.Text(row, 13, "text", "bold"); row.n:SetPoint("TOPLEFT", 8, -8); row.n:SetPoint("RIGHT", -110, 0); row.n:SetWordWrap(false)
+            row.d = W.Text(row, 11, "dim"); row.d:SetPoint("TOPLEFT", row.n, "BOTTOMLEFT", 0, -4); row.d:SetPoint("RIGHT", -110, 0); row.d:SetWordWrap(false)
+            row.go = W.Button(row, "Import", 90, 32, "primary"); row.go:SetPoint("RIGHT", -6, 0)
+        end, function(row, d)
+            row.n:SetText(d.name .. (d.active and (W.Hex("mint") .. "  active|r") or ""))
+            row.d:SetText(("%s%s · %d of %d item%s drop in raids"):format(d.spec or "", d.phase > 1 and (" · phase " .. d.phase) or "",
+                #d.ids, d.total, d.total == 1 and "" or "s"))
+            row.go:SetUsable(#d.ids > 0)
+            row.go:SetScript("OnClick", function()
+                if #d.ids == 0 then return end
+                local function go()
+                    local added, had, full = PL.ImportBiS(d, bisWin.rep.value)
+                    CC.Print(("BiS \"%s\": %d item%s added to your wishlist%s%s."):format(d.name, added, added == 1 and "" or "s",
+                        had > 0 and (", " .. had .. " already on it") or "", full > 0 and (", " .. full .. " left out (wishlist is full at 40)") or ""))
+                    bisWin:Hide()
+                end
+                if bisWin.rep.value and #PL.MyWish() > 0 then
+                    W.Confirm("Replace wishlist", "Your wishlist is cleared and replaced by \"" .. d.name .. "\".", "Replace", go)
+                else go() end
+            end)
+        end)
+        f.list:SetPoint("TOPLEFT", 16, -92); f.list:SetPoint("BOTTOMRIGHT", -16, 60)
+        f.empty = W.Text(f, 12, "mute", "body", "CENTER"); f.empty:SetPoint("TOP", f.list, "TOP", 0, -30); f.empty:SetWidth(400)
+    end
+    bisWin.list:SetData(plans)
+    bisWin.empty:SetText(#plans == 0 and "You have no BiS plans in FojjiCore yet. Make one in FojjiCore's BiS Manager, then come back." or "")
+    bisWin:Show()
+end
+
 ------------------------------------------------------------------------
 -- the soft reserves window (opened from "Manage reserves")
 ------------------------------------------------------------------------
@@ -188,6 +236,10 @@ local function build(page)
     local tmb = head:AddRight(W.Button(page, "Import TMB", 110, 36, "ghost"))
     tmb:SetScript("OnClick", importTMB)
     U.tmb = tmb
+    local bis = head:AddRight(W.Button(page, "Import BiS", 110, 36, "ghost"))
+    bis:SetScript("OnClick", openBiS)
+    W.Tip(bis, "Import BiS from FojjiCore", "Puts the raid items from one of your FojjiCore BiS plans on your wishlist.")
+    U.bis = bis
     local raidBtn = head:AddRight(W.Button(page, "Raid", 200, 36, "ghost"))
     raidBtn.box:SetFill("deep", 1)
     raidBtn.chev = W.Icon(raidBtn, "down", 14, "dim"); raidBtn.chev:SetPoint("RIGHT", -12, 0)
@@ -522,6 +574,8 @@ local function build(page)
         end
         U.manage:SetLabel((SR.CanRun() and not r.id) and "Open soft reserves" or "Manage reserves")
         U.share:SetUsable(L.CanEdit()); U.tmb:SetUsable(L.CanEdit())
+        local F = CC.Fojji()
+        U.bis:SetShown(F and F.DJ and F.DJ.Gear and true or false)
 
         -- the right side: one tab or the other
         local bossTab = tab == "bosses"
