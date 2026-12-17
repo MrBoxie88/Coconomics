@@ -58,17 +58,22 @@ local function build()
     f.title:SetPoint("RIGHT", -120, 0)
     f.sub = W.Text(head, 11, "dim")
     f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
+    f.sub:SetPoint("RIGHT", -130, 0)
+    f.sub:SetWordWrap(false)
     f.close = W.CloseButton(head)
     f.close:SetPoint("RIGHT", -10, 0)
     f.close:SetScript("OnClick", function() f:Hide() end)
     f.timer = W.Text(head, 15, "sunset", "mono", "RIGHT")
-    f.timer:SetPoint("RIGHT", f.close, "LEFT", -10, 6)
+    f.timer:SetPoint("RIGHT", f.close, "LEFT", -10, 12)
     f.barBack = head:CreateTexture(nil, "ARTWORK")
     f.barBack:SetTexture("Interface\\Buttons\\WHITE8x8"); f.barBack:SetVertexColor(W.Color("line"))
     f.barBack:SetSize(64, 4); f.barBack:SetPoint("TOPRIGHT", f.timer, "BOTTOMRIGHT", 0, -6)
     f.bar = head:CreateTexture(nil, "OVERLAY")
     f.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); f.bar:SetVertexColor(W.Color("sunset"))
     f.bar:SetHeight(4); f.bar:SetPoint("TOPLEFT", f.barBack, "TOPLEFT")
+    -- what you have to spend, under the timer
+    f.wallet = W.Text(head, 12, "sunset", "bold", "RIGHT")
+    f.wallet:SetPoint("TOPRIGHT", f.barBack, "BOTTOMRIGHT", 0, -6)
 
     f.list = W.List(f, ROW_H, function(row)
         row:EnableMouse(false)
@@ -365,17 +370,18 @@ refresh = function()
     f.title:SetText(s.test and "Test loot" or (boss and ("Loot from " .. boss) or "Loot"))
     local sys = s.sys or "council"
     local how = ({ council = "the council decides", hybrid = "the council decides",
-        dkp = (s.rules and s.rules.style == "open") and "open bids, highest wins" or ("sealed bids, only " .. s.owner .. " sees them"),
+        dkp = (s.rules and s.rules.style == "open") and "open bids, highest wins" or ("sealed bids to " .. s.owner),
         epgp = "highest priority among Need wins", sr = "soft reserve · roll for it" })[sys] or "the council decides"
     local P = CC.Points
     local wallet = ""
     if sys == "dkp" or (sys == "hybrid" and s.rules and s.rules.hp == "dkp") then
-        wallet = "  ·  " .. W.Hex("sunset") .. CC.FmtPoints(P.DKP(CC.Me(), s)) .. " DKP|r"
+        wallet = W.Hex("sunset") .. CC.FmtPoints(P.DKP(CC.Me(), s)) .. " DKP|r"
     elseif sys == "epgp" or sys == "hybrid" then
         local ep, gp, pr = P.EPGP(CC.Me(), s)
-        wallet = ("  ·  %sPR %.2f|r"):format(W.Hex("lagoonText"), pr)
+        wallet = ("%sPR %.2f|r"):format(W.Hex("lagoonText"), pr)
     end
-    f.sub:SetText(("%d item%s · %s%s"):format(n, n == 1 and "" or "s", how, wallet))
+    f.sub:SetText(("%d item%s · %s"):format(n, n == 1 and "" or "s", how))
+    f.wallet:SetText(wallet)
     f.list:SetData(s.items)
     local answered, open = 0, 0
     for i, it in ipairs(s.items) do
