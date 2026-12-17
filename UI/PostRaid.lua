@@ -17,9 +17,9 @@ local function today()
     local n = date("*t")
     return time({ year = n.year, month = n.month, day = n.day, hour = 0 })
 end
--- "8:00 PM"
+-- "20:00"
 function CC.Clock(t)
-    return tostring(tonumber(date("%I", t))) .. date(":%M %p", t)
+    return date("%H:%M", t)
 end
 local function clockOf(h, m) return CC.Clock(time({ year = 2026, month = 1, day = 1, hour = h, min = m })) end
 

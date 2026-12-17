@@ -381,7 +381,7 @@ local function build(page)
                     if bh >= 30 then
                         b.t:SetText(name); b.s:SetText(CC.Clock(e.t) .. " · " .. (pastRaid and "done" or count)); b.s:Show()
                     else
-                        b.t:SetText(name .. W.Hex("sub") .. " " .. CC.Clock(e.t):gsub(":00", ""):gsub(" ", "") .. "|r"); b.s:Hide()
+                        b.t:SetText(name .. W.Hex("sub") .. " " .. CC.Clock(e.t) .. "|r"); b.s:Hide()
                     end
                     b.t:SetTextColor(W.Color(pastRaid and "dim" or color))
                     b:Show()
@@ -567,7 +567,7 @@ local function build(page)
             for k = 1, math.min(#raids, 4) do
                 local b, r = P.tabs[k], raids[k]
                 b.id = r.id
-                b:SetLabel(SU.Short(r) .. " " .. CC.Clock(r.t):gsub(":00", ""))
+                b:SetLabel(SU.Short(r) .. " " .. CC.Clock(r.t))
                 local w = math.min(140, math.floor(((side:GetWidth() or 310) - 28 - 6 * (math.min(#raids, 4) - 1)) / math.min(#raids, 4)))
                 b:SetWidth(w)
                 b:ClearAllPoints(); b:SetPoint("TOPLEFT", 14 + x, -y)
