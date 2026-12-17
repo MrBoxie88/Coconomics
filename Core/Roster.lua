@@ -16,15 +16,29 @@ end
 function RO.Get(name)
     if not name then return nil end
     local d = RO.Data()
-    if d[name] then return d[name] end
-    local found
+    -- the newest of the profiles that could be this player (an old one can sit under the other
+    -- spelling of the name); two different players with the same first name: only an exact match
+    local found, firsts = nil, {}
     for n, p in pairs(d) do
         if CC.SameName(n, name) then
-            if found then return nil end
-            found = p
+            firsts[#firsts + 1] = n
+            if not found or (p.t or 0) > (found.t or 0) then found = p end
         end
     end
+    local surnames = 0
+    for _, n in ipairs(firsts) do if CC.HasSurname(n) then surnames = surnames + 1 end end
+    if surnames > 1 then return d[name] end
     return found
+end
+
+-- my own profile, read fresh (a few seconds at most), so my own gear and talents always show
+local mineAt, mineCache = -100, nil
+function RO.MineNow()
+    if GetTime() - mineAt > 3 or not mineCache then
+        local ok, m = pcall(RO.Mine)
+        if ok and m then mineCache = m; mineAt = GetTime(); RO.Data()[CC.Me()] = m end
+    end
+    return mineCache
 end
 
 -- professions and their skill, from the skills list
@@ -192,9 +206,22 @@ function RO.Mine()
         pr = professions(),
         rs = GC and GC.MyResists() or nil, at = GC and GC.MyAttunements() or nil,
         t = time(), src = "addon",
-        g2 = (RO.GearOf("player")), il = select(2, RO.GearOf("player")),
-        tl2 = RO.MyTalents(),
     }
+end
+-- gear and talents on their own, so one failing never loses the rest of the profile
+local baseMine = RO.Mine
+local warned
+function RO.Mine()
+    local m = baseMine()
+    local ok, g, il = pcall(RO.GearOf, "player")
+    if ok then m.g2, m.il = g, il end
+    local ok2, tl = pcall(RO.MyTalents)
+    if ok2 then m.tl2 = tl end
+    if (not ok or not ok2) and not warned then
+        warned = true
+        CC.Print("Couldn't read your " .. (not ok and "gear" or "talents") .. ": " .. tostring(not ok and g or tl))
+    end
+    return m
 end
 
 ------------------------------------------------------------------------
@@ -354,7 +381,7 @@ function RO.Members()
         end
     end
     for _, m in ipairs(out) do
-        local p = RO.Get(m.name)
+        local p = CC.SameName(m.name, CC.Me()) and RO.MineNow() or RO.Get(m.name)
         m.p = p
         m.class = m.class or (p and p.c)
         m.inRaid = CC.UnitFor(m.name) ~= nil
