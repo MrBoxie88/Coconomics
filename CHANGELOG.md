@@ -4,6 +4,7 @@
 
 - **Coconomics is now Zugnomics**, after the guild. It's a new addon folder (Zugnomics): install it, log in once with the old Coconomics folder still there, and Zugnomics copies all your Coconomics data (ledger, history, settings, wishlists, raid nights) and turns Coconomics off. Then `/reload` and delete the Coconomics folder. `/zugnomics` or `/zug` opens it. Zugnomics and older Coconomics versions still talk to each other in raids
 - The Discord bot is now the Zugnomics bot (`/zugnomics setup` in Discord). Copy `config.json` and `state.json` from your old bot folder into the new one to keep its setup
+- New Zugnomics logo: the helmet badge in the title bar, minimap button and AddOns list, the full emblem in Settings › About
 - Loot plan shows only the raids open on WoW Forever: Barrow Deeps, Hyjal Summit and Onyxia's Lair (no dungeons or classic raids)
 - Boss kills are recorded automatically by every raider's Zugnomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
 - Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/zug plan <text>` opens it searching. Smaller, tighter loot cards

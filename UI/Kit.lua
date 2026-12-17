@@ -612,7 +612,7 @@ function W.CloseButton(parent)
     return b
 end
 
--- the crowned coconut (or your logo, when Media\logo.tga is replaced)
+-- the Zugnomics badge (Media\logo.tga)
 function W.Logo(parent, size)
     local t = parent:CreateTexture(nil, "ARTWORK")
     t:SetTexture(MEDIA .. "logo")
