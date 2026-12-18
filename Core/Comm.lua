@@ -232,3 +232,70 @@ f:SetScript("OnEvent", function(_, event, ...)
         receive(...)
     end
 end)
+
+------------------------------------------------------------------------
+-- /zug comm: does anything get through? Sends a ping to the group and to each member by
+-- whisper, shows what the game answered for each send, and logs for 15 seconds every addon
+-- message that arrives (ours raw, before any checks, and a count of other addons').
+------------------------------------------------------------------------
+local diag
+local function v(x)
+    if x == nil then return "nil" end
+    if issecretvalue and issecretvalue(x) then return "SECRET" end
+    return tostring(x)
+end
+local probe = CreateFrame("Frame")
+probe:RegisterEvent("CHAT_MSG_ADDON")
+probe:SetScript("OnEvent", function(_, _, prefix, text, channel, sender)
+    if not diag then return end
+    if issecretvalue and issecretvalue(prefix) then diag.secret = diag.secret + 1; return end
+    if prefix ~= PREFIX then diag.other = diag.other + 1; return end
+    diag.ours = diag.ours + 1
+    if #diag.lines < 40 then
+        diag.lines[#diag.lines + 1] = ("  in  %s from %s: %s"):format(v(channel), v(sender), (v(text)):sub(1, 40))
+    end
+end)
+
+local function sendRaw(text, channel, target)
+    local api = C_ChatInfo
+    local fn = (api and api.SendAddonMessage) or SendAddonMessage
+    if not fn then return "no SendAddonMessage" end
+    local r = { pcall(fn, PREFIX, text, channel, target) }
+    if not r[1] then return "error: " .. tostring(r[2]) end
+    local code = r[2]
+    local name
+    if type(code) == "number" and Enum and Enum.SendAddonMessageResult then
+        for k, n in pairs(Enum.SendAddonMessageResult) do if n == code then name = k end end
+    end
+    return v(code) .. (name and (" (" .. name .. ")") or "")
+end
+
+function CC.CommCheck()
+    if diag then CC.Print("Already checking, wait for the results."); return end
+    diag = { lines = {}, ours = 0, other = 0, secret = 0 }
+    local L = diag.lines
+    local reg = C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered and C_ChatInfo.IsAddonMessagePrefixRegistered(PREFIX)
+    L[#L + 1] = ("Zugnomics %s · me %s (game name %s) · prefix %s registered: %s · dormant: %s"):format(CC.VERSION or "?", v(CC.Me()), v(UnitName("player")), PREFIX, v(reg), v(CC.dormant))
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then L[#L + 1] = "  chat lockdown: " .. v(select(2, pcall(C_ChatInfo.InChatMessagingLockdown))) end
+    local ch = CC.GroupChannel()
+    L[#L + 1] = ("  in a group: %s · channel %s · in combat: %s · in instance: %s"):format(v(IsInGroup and IsInGroup()), v(ch), v(InCombatLockdown and InCombatLockdown()), v(IsInInstance and IsInInstance()))
+    -- keep it registered, just in case
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then L[#L + 1] = "  register again: " .. v(select(2, pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX))) end
+    if ch then L[#L + 1] = ("  out %s ping: %s"):format(ch, sendRaw("PI~1~1~1~", ch)) end
+    for _, u in ipairs(CC.GroupUnits()) do
+        if u ~= "player" then
+            local n = UnitName(u)
+            local full = CC.Short(n)
+            L[#L + 1] = ("  member %s: game name %s · whisper ping: %s"):format(u, v(n), sendRaw("PI~1~1~1~", "WHISPER", full))
+        end
+    end
+    L[#L + 1] = ("  whisper myself: %s"):format(sendRaw("PI~1~1~1~", "WHISPER", UnitName("player")))
+    L[#L + 1] = "listening for 15 seconds…"
+    CC.Print("Checking addon messages for 15 seconds. Ask your friend to type /zug comm too.")
+    C_Timer.After(15, function()
+        local d = diag
+        diag = nil
+        d.lines[#d.lines + 1] = ("heard: %d of ours, %d from other addons, %d secret"):format(d.ours, d.other, d.secret)
+        CC.W.CopyBox("Zugnomics message check", table.concat(d.lines, "\n"), "Ctrl+A, Ctrl+C, then paste it to Claude.")
+    end)
+end

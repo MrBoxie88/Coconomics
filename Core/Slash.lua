@@ -118,6 +118,8 @@ SlashCmdList.ZUGNOMICS = function(msg)
         CC.OpenAssign(rest ~= "" and rest or nil)
     elseif cmd == "gear" then
         CC.OpenCheck("gear")
+    elseif cmd == "comm" then
+        CC.CommCheck()
     elseif cmd == "dump" then
         CC.Dump()
     elseif cmd == "bench" then
