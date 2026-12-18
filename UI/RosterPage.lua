@@ -506,12 +506,13 @@ local function build(page)
         b:SetSize(150, 44)
         b:SetPoint("TOPLEFT", (k - 1) * 158, 0)
         b.box = W.Box(b, "shell", "line", 8)
-        b.n = W.Text(b, 12, "text", "bold"); b.n:SetPoint("TOPLEFT", 10, -7); b.n:SetPoint("RIGHT", -8, 0); b.n:SetWordWrap(false)
+        b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(26, 26); b.ic:SetPoint("TOPLEFT", 8, -7); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.n = W.Text(b, 12, "text", "bold"); b.n:SetPoint("TOPLEFT", 40, -7); b.n:SetPoint("RIGHT", -8, 0); b.n:SetWordWrap(false)
         b.d = W.Text(b, 10, "dim"); b.d:SetPoint("TOPLEFT", b.n, "BOTTOMLEFT", 0, -3); b.d:SetPoint("RIGHT", -8, 0); b.d:SetWordWrap(false)
         b.track = b:CreateTexture(nil, "ARTWORK"); b.track:SetTexture("Interface\\Buttons\\WHITE8x8"); b.track:SetHeight(3)
-        b.track:SetPoint("BOTTOMLEFT", 10, 6); b.track:SetPoint("BOTTOMRIGHT", -10, 6); b.track:SetVertexColor(W.Color("raise"))
+        b.track:SetPoint("BOTTOMLEFT", 40, 6); b.track:SetPoint("BOTTOMRIGHT", -10, 6); b.track:SetVertexColor(W.Color("raise"))
         b.fill = b:CreateTexture(nil, "OVERLAY"); b.fill:SetTexture("Interface\\Buttons\\WHITE8x8"); b.fill:SetHeight(3)
-        b.fill:SetPoint("BOTTOMLEFT", 10, 6); b.fill:SetVertexColor(W.Color("sunset"))
+        b.fill:SetPoint("BOTTOMLEFT", 40, 6); b.fill:SetVertexColor(W.Color("sunset"))
         b:SetScript("OnClick", function(self) myProf = self.prof; page.refresh() end)
         PF.bars[k] = b
     end
@@ -552,9 +553,10 @@ local function build(page)
                 b.prof = x.n
                 local list = known[x.n] and known[x.n].list
                 b.n:SetText(x.n)
+                b.ic:SetTexture(PR.Icon(x.n))
                 b.d:SetText(("%s · %s"):format((x.m or 0) > 0 and (x.r .. " / " .. x.m) or (x.r or ""),
                     list and (#list .. " recipes") or ((x.c or 0) > 0 and (x.c .. " recipes") or "no recipes")))
-                b.fill:SetWidth(math.max(1, 130 * math.min(1, (x.r or 0) / math.max(1, x.m or 1))))
+                b.fill:SetWidth(math.max(1, 100 * math.min(1, (x.r or 0) / math.max(1, x.m or 1))))
                 b.box:SetBorder(x.n == myProf and "lagoon" or "line", 1)
             end
         end

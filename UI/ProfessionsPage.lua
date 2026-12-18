@@ -58,7 +58,7 @@ local function build(page)
         local q = link and select(2, CC.ItemInfo(link))
         local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
         if c then row.cells[1]:SetTextColor(c.r, c.g, c.b) else row.cells[1]:SetTextColor(W.Color("text")) end
-        row.cells[2]:SetText(e.prof)
+        row.cells[2]:SetText(PR.IconText(e.prof, 16))
         row.cells[3]:SetText(e.whoText)
     end)
     G2.list:SetPoint("TOPLEFT", G2.cols, "BOTTOMLEFT", 0, -4); G2.list:SetPoint("BOTTOMRIGHT", 0, 22)
@@ -73,7 +73,7 @@ local function build(page)
         -- the profession chips
         local x = 0
         local items = { { nil, "All" } }
-        for _, c in ipairs(counts) do items[#items + 1] = { c[1], c[1] .. " " .. c[2] } end
+        for _, c in ipairs(counts) do items[#items + 1] = { c[1], PR.IconText(c[1], 16) .. " " .. W.Hex("mute") .. c[2] .. "|r" } end
         for k, it in ipairs(items) do
             local c = chip(k)
             c.prof = it[1]

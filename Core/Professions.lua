@@ -313,3 +313,37 @@ function PR.Tip(owner, x, crafters)
     end
     GameTooltip:Show()
 end
+
+-- the game's own profession icons
+local ICONS = {
+    Alchemy = "Trade_Alchemy", Blacksmithing = "Trade_BlackSmithing", Enchanting = "Trade_Engraving",
+    Engineering = "Trade_Engineering", Leatherworking = "INV_Misc_ArmorKit_17", Tailoring = "Trade_Tailoring",
+    Mining = "Trade_Mining", Herbalism = "Spell_Nature_NatureTouchGrow", Skinning = "INV_Misc_Pelt_Wolf_01",
+    Cooking = "INV_Misc_Food_15", ["First Aid"] = "Spell_Holy_SealOfSacrifice", Fishing = "Trade_Fishing",
+    Jewelcrafting = "INV_Misc_Gem_01", Inscription = "INV_Inscription_Tradeskill01", Survival = "Trade_Survival",
+}
+local learnedIcons = {}
+function PR.Icon(name)
+    if learnedIcons[name] then return learnedIcons[name] end
+    local base = ICONS[name] or "INV_Misc_Note_01"
+    return "Interface\\Icons\\" .. base
+end
+-- the icon inline in text: "|T...|t Name"
+function PR.IconText(name, size)
+    return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t %s"):format(PR.Icon(name), size or 14, size or 14, name)
+end
+-- my own professions tell us their real icon (covers names this list doesn't know)
+local _MySkills = PR.MySkills
+function PR.MySkills()
+    local out = _MySkills()
+    if GetProfessions and GetProfessionInfo then
+        local ok, a, b, c, d, e, f = pcall(GetProfessions)
+        if ok then
+            for _, idx in ipairs({ a, b, c, d, e, f }) do
+                local okI, name, icon = pcall(GetProfessionInfo, idx)
+                if okI and type(name) == "string" and icon then learnedIcons[name] = icon end
+            end
+        end
+    end
+    return out
+end
