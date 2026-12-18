@@ -276,11 +276,12 @@ local bar
 function CC.NightBar(page)
     local B = CreateFrame("Frame", nil, page)
     bar = B
-    B:SetPoint("BOTTOMLEFT", 0, 0); B:SetPoint("BOTTOMRIGHT", 0, 0); B:SetHeight(84)
+    B:SetPoint("BOTTOMLEFT", 0, 0); B:SetPoint("BOTTOMRIGHT", 0, 0); B:SetHeight(92)
     W.Fill(B, "deep", 0.8)
     local top = W.Line(B, "line"); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT")
     B.cap = W.Text(B, 10, "dim", "bold"); B.cap:SetPoint("TOPLEFT", 18, -10); B.cap:SetPoint("RIGHT", -140, 0); B.cap:SetWordWrap(false)
-    B.report = W.Button(B, "Night report", 110, 26, "quiet"); B.report:SetPoint("TOPRIGHT", -14, -5)
+    B.report = W.Button(B, "Night report", 110, 26, "quiet"); B.report:SetPoint("TOPRIGHT", -14, -6)
+    B.earlier = W.Text(B, 11, "mute", "body", "CENTER"); B.earlier:SetWidth(70)
     B.report:SetScript("OnClick", function() CC.ShowReportCard(12) end)
     B.chips = {}
     local function chip(k)
@@ -324,13 +325,26 @@ function CC.NightBar(page)
         local e, xr = RN.TonightRaid()
         local name = (e and e.title) or (xr and xr.name)
         B.cap:SetText(("TONIGHT%s · %d SESSION%s · %d ITEM%s"):format(name and (" · " .. name:upper()) or "", #list, #list == 1 and "" or "S", items, items == 1 and "" or "S"))
-        local w = (B:GetWidth() > 0 and B:GetWidth() or 1066) - 36
+        -- the last five sessions; earlier ones are counted, and all of them are in the night report
+        local SHOW = 5
+        local first = math.max(1, #list - SHOW + 1)
+        local n = #list - first + 1
+        local left = 18
+        if first > 1 then
+            B.earlier:SetText("+" .. (first - 1) .. " earlier")
+            B.earlier:ClearAllPoints(); B.earlier:SetPoint("BOTTOMLEFT", left, 24); B.earlier:Show()
+            left = left + 76
+        else
+            B.earlier:Hide()
+        end
+        local w = (B:GetWidth() > 0 and B:GetWidth() or 1066) - left - 18
         local gap = 6
-        local cw = math.min(210, (w - gap * (#list - 1)) / #list)
-        for k, x in ipairs(list) do
+        local cw = math.min(210, (w - gap * (SHOW - 1)) / SHOW)
+        for k = 1, n do
+            local x = list[first + k - 1]
             local c = chip(k)
             c.x = x
-            c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", 18 + (k - 1) * (cw + gap), 9); c:SetWidth(cw)
+            c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", left + (k - 1) * (cw + gap), 8); c:SetWidth(cw)
             c.n:SetText(x.b)
             c.tm:SetText(CC.Clock(x.t))
             local fit = math.max(1, math.floor((cw - 20) / 19) - 1)
@@ -348,9 +362,9 @@ function CC.NightBar(page)
             c.more:SetText(#x.items > shown and ("+" .. (#x.items - shown)) or "")
             c:Show()
         end
-        for k = #list + 1, #B.chips do B.chips[k]:Hide() end
+        for k = n + 1, #B.chips do B.chips[k]:Hide() end
         B:Show()
-        return 84
+        return 92
     end
     return B
 end
@@ -387,6 +401,6 @@ CC:On("ENDED", function()
     local fx, fy
     if from:IsVisible() then fx, fy = from:GetCenter() end
     if page.refresh then page.refresh() end
-    local c = bar.chips[#ended()]
+    local c = bar.chips[math.min(#ended(), 5)]
     if c and c:IsShown() and fx then pcall(fly, from, fx, fy, c) end
 end)
