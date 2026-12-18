@@ -590,7 +590,7 @@ function W.Window(name, width, height)
     trim:SetAllPoints()
     trim:SetFrameLevel(f:GetFrameLevel() + 60)
     local big = width >= 600 and height >= 400
-    local size, out = big and 54 or 40, big and 10 or 8
+    local size, out = big and 54 or 40, big and 2 or 1
     local CORNERS = { { "TOPLEFT", -out, out, 0, 1, 0, 1 }, { "TOPRIGHT", out, out, 1, 0, 0, 1 },
         { "BOTTOMLEFT", -out, -out, 0, 1, 1, 0 }, { "BOTTOMRIGHT", out, -out, 1, 0, 1, 0 } }
     for _, c in ipairs(CORNERS) do
