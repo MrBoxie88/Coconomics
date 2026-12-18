@@ -1,5 +1,13 @@
 # Zugnomics
 
+## 0.10.1
+
+- Tonight bar: shows the last five sessions (earlier ones are counted, and all are in the night report) and no longer covers the Night report button
+- Adding an item while a test session is still open (from `/zug test`) in a group starts a real session, so the group gets it, instead of adding it to the test only you can see
+- Surnames: a loot session from a leader whose name came without its surname was ignored by everyone else, and raiders who answered could still show as "No addon". Names are now matched with and without the surname
+- Two characters on one account with the same first name (Coconut Crackalot and Coconut Dotalot) shared one saved full name, so one of them sent loot sessions under the other's name and nobody accepted them. The full name is now kept per character, learned from the server at login, and corrected as soon as one of your own messages comes back under another name
+- `/zug comm` checks whether Zugnomics messages get through between players (what the game answered for each send, and what arrived)
+
 ## 0.10.0
 
 - New Zugnomics logo: the Z chest in the title bar, minimap button and AddOns list, the full emblem in Settings › About
@@ -7,7 +15,7 @@
 - **Import softres.it** on a raid in Sign-ups (officers): paste the raid's CSV export and each reserve goes onto that raider's sign-up; guild members who reserved but hadn't answered are signed up as coming, and names that don't match anyone are listed
 - **New loot plan:** the raid's bosses on the left, then one compact row per item with who reserved it (and their SR+ bonus), wishlists and priority; filter All, Reserved or Mine, and search. A new **Raiders** tab shows each raider's reserve for the next raid, their SR+ so far and their wishlist
 - **The Raid night page is gone.** Its tools are on the Live session page now: a Raid tools strip for leaders (Raid check, Assignments, Bench, On-time bonus, plus the ready check result and when the bonus was paid) and **Reserved tonight**, which shows what's reserved on each boss and by whom, with their SR+ bonus; it starts on the next boss. The bench has its own small window (`/zug bench`). Boss kills are still recorded by themselves; `/zug kill <boss>` saves one that was missed
-- **Tonight bar** along the bottom of Live session: when a loot session ends it drops down into the bar as its boss with the items' icons; the bar shows the last five sessions of the raid night (earlier ones are counted, and all are in the night report). The page clears for the next boss. Hover a tile for who got what and how; click it (or Night report) for the night report. It's empty again the next raid night
+- **Tonight bar** along the bottom of Live session: when a loot session ends it drops down into the bar as its boss with the items' icons, so the bar fills up session by session over the raid night. The page clears for the next boss. Hover a tile for who got what and how; click it (or Night report) for the night report. It's empty again the next raid night
 - **Night report card:** bosses, items, raiders and points paid at a glance, every item with its winner, how they got it (answer, roll and SR+ bonus, price) and the boss, then who came, who was late, the bench and who signed up but didn't come. Copy or Post to Discord. It opens for officers by itself when they leave the raid, and with `/zug report`
 - **Import BiS from FojjiCore** (Loot plan): pick one of your FojjiCore BiS Manager plans and its items from Barrow Deeps, Hyjal and Onyxia go on your wishlist in slot order, added after what's there or replacing it
 - Hyjal shows on the loot plan again (its loot table calls it Mount Hyjal)
@@ -19,9 +27,6 @@
 - **New setup wizard** (`/zug setup`): loot system, officers (the guild master can add officers by name), then the settings of the system you picked (council voters and answer time, DKP auctions, EP/GP costs, Council + points, or soft reserve and SR+), then where to get the Discord bot. Raid nights are no longer asked here: they're set when you post raids on the calendar. It ends with Post your first raid or a test session
 - Settings › Import & export: a Discord row links to the Zugnomics bot
 - Fixes for WoW Forever's API: item names, icons and item levels now use `C_Item` (the old `GetItemInfo` and `GetItemIcon` don't exist there), and professions come from `GetProfessions`
-- Adding an item while a test session is still open (from `/zug test`) in a group starts a real session, so the group gets it, instead of adding it to the test only you can see
-- Surnames: a loot session from a leader whose name came without its surname was ignored by everyone else, and raiders who answered could still show as "No addon". Names are now matched with and without the surname
-- Two characters on one account with the same first name (Coconut Crackalot and Coconut Dotalot) shared one saved full name, so one of them sent loot sessions under the other's name and nobody accepted them. The full name is now kept per character, learned from the server at login, and corrected as soon as one of your own messages comes back under another name
 - No more Lua errors when chat is hidden from addons (when you die or in combat): those lines are skipped
 - Loot window: your DKP sits under the timer, and the subtitle no longer runs under it
 

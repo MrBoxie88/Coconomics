@@ -4,7 +4,7 @@ Zugnomics = CC
 do
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = meta and meta("Zugnomics", "Version")
-    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.10.0"
+    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.10.1"
 end
 -- where players get updates
 CC.DOWNLOAD = {
