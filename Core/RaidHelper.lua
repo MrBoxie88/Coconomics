@@ -1,7 +1,7 @@
 local _, CC = ...
 local L = CC.Ledger
 
--- Raid-Helper events from Discord, brought in by the Zugnomics Sync companion app.
+-- Raid-Helper events from Discord, brought in by the Zugnomics bot (it runs on an officer's PC).
 -- It writes ZugnomicsRaidHelper into Sync/RaidHelper.lua; we read it at login and on /reload.
 -- An officer's client turns each event into a raid night and copies the sign-ups across, and
 -- the guild gets them the usual way.
@@ -30,14 +30,14 @@ end
 
 function RH.Import(quiet)
     local data = RH.Data()
-    if not data then if not quiet then CC.Print("No Raid-Helper sync yet. Run Zugnomics Sync on your PC, then /reload.") end return 0 end
+    if not data then if not quiet then CC.Print("No Raid-Helper sync yet. Run the Zugnomics bot on your PC, then /reload.") end return 0 end
     if not L.CanEdit() then
         if not quiet then CC.Print("Raid-Helper events are brought in by an officer's client.") end
         return 0
     end
     local SU = CC.SignUps
     local nights, people = 0, 0
-    -- nights posted in game that Zugnomics Sync has put on Discord: link them first, so the
+    -- nights posted in game that the Zugnomics bot has put on Discord: link them first, so the
     -- events below find them and don't make a second night
     if type(data.created) == "table" then
         for eid, rhid in pairs(data.created) do
@@ -100,7 +100,7 @@ function RH.Status()
     return ("%d Raid-Helper event%s, synced %s"):format(n, n == 1 and "" or "s", CC.Ago and (date("%a %H:%M", data.at)) or "")
 end
 
--- what Zugnomics Sync should do in Discord, saved with the addon's data on /reload and logout:
+-- what the Zugnomics bot should do in Discord, saved with the addon's data on /reload and logout:
 -- new nights I posted, and changes and deletes of nights that are on Discord
 local function clean(s) return (tostring(s or ""):gsub("[%c]", " ")) end
 function RH.Outbox()
@@ -115,7 +115,9 @@ function RH.Outbox()
                 out[#out + 1] = ("E\t%s\t%d\t%s"):format(clean(e.rh), e.t, clean(e.title))
             elseif e.o and CC.SameName(e.o, me) then
                 local tg = CC.SignUps.Targets(e)
-                out[#out + 1] = ("N\t%s\t%d\t%d\t%s\t%d/%d/%d"):format(clean(id), e.t, CC.SignUps.Size(e), clean(e.title), tg.tank or 0, tg.healer or 0, tg.dps or 0)
+                -- invite time and note on the end: older bots just ignore them
+                out[#out + 1] = ("N\t%s\t%d\t%d\t%s\t%d/%d/%d\t%d\t%s"):format(clean(id), e.t, CC.SignUps.Size(e), clean(e.title), tg.tank or 0, tg.healer or 0, tg.dps or 0,
+                    tonumber(e.inv) or 0, clean(e.note))
             end
         end
     end

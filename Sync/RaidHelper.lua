@@ -1,2 +1,2 @@
--- Zugnomics Sync (the companion app) replaces this file with your Raid-Helper events.
+-- The Zugnomics bot (on an officer's PC) replaces this file with your Raid-Helper events.
 -- Empty until then.

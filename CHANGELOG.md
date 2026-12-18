@@ -6,6 +6,7 @@
 - Adding an item while a test session is still open (from `/zug test`) in a group starts a real session, so the group gets it, instead of adding it to the test only you can see
 - Surnames: a loot session from a leader whose name came without its surname was ignored by everyone else, and raiders who answered could still show as "No addon". Names are now matched with and without the surname
 - Two characters on one account with the same first name (Coconut Crackalot and Coconut Dotalot) shared one saved full name, so one of them sent loot sessions under the other's name and nobody accepted them. The full name is now kept per character, learned from the server at login, and corrected as soon as one of your own messages comes back under another name
+- **Zugnomics bot 1.1.0:** raid nights posted in game go to Discord with their invite time and note, and the bot shows its version when it starts and in `/zugnomics status`. To update, copy the new `zugnomics-bot.js` and `package.json` over the old ones and keep `config.json` and `state.json`
 - `/zug comm` checks whether Zugnomics messages get through between players (what the game answered for each send, and what arrived)
 
 ## 0.10.0

@@ -53,3 +53,9 @@ Without a bot token it still syncs Raid-Helper, checking every couple of minutes
 Someone who answers in game *after* signing up in Discord keeps their in-game answer. Answers given in game stay in game: they aren't copied to the Discord event.
 
 Only raid nights **you** posted in game are sent to Discord, so two officers running the bot don't post the same night twice.
+
+## Updating the bot
+
+Stop the bot (close its window), copy the new `zugnomics-bot.js` and `package.json` over the old ones, and start it again. Keep your `config.json` and `state.json`: they hold your setup and what the bot already posted. The window shows the bot's version when it starts, and `/zugnomics status` in Discord does too.
+
+**1.1.0** (with Zugnomics 0.10): raid nights posted in game go to Discord with their invite time and note. Works with older Zugnomics versions as well.

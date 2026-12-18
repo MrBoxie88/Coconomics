@@ -1,6 +1,6 @@
 {
   "name": "zugnomics-bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Discord bot that keeps Raid-Helper and the Zugnomics WoW addon in sync, and posts night reports.",
   "main": "zugnomics-bot.js",

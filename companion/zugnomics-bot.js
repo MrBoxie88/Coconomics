@@ -21,6 +21,7 @@
 //   node zugnomics-bot.js --test     check the settings, the Raid-Helper key and the bot token
 
 'use strict';
+const VERSION = '1.1.0';   // works with Zugnomics 0.10 and newer (and older versions too)
 const fs = require('fs');
 const path = require('path');
 
@@ -201,7 +202,7 @@ function lua(v) {
 function toLua(cfg, events, state) {
   const now = Math.floor(Date.now() / 1000);
   const lines = [
-    '-- Written by Zugnomics Sync from Raid-Helper. Don\'t edit: it\'s replaced every sync.',
+    '-- Written by the Zugnomics bot from Raid-Helper. Don\'t edit: it\'s replaced every sync.',
     `ZugnomicsRaidHelper = { at = ${now}, server = ${lua(cfg.serverId)}, events = {`,
   ];
   let people = 0;
@@ -292,7 +293,8 @@ async function pushChanges(cfg, state, events) {
     try {
       if (kind === 'N') {
         // a raid night posted in game: put it on Discord once
-        const [, eid, t, size, title, roles] = row;
+        // Zugnomics 0.10 adds the invite time (minutes before the start) and the raid's note
+        const [, eid, t, size, title, roles, inv, note] = row;
         if (state.created[eid] || state.failed[eid] >= 3) continue;
         const channel = cfg.posts[String(size)] || cfg.posts.other;
         if (!channel) { if (!state.failed['__noChannel' + size]) { log(`A ${size}-man raid night was posted in game, but config.json has no channel for ${size}-man raids (raidHelper.postChannels), so it can't go to Discord.`); state.failed['__noChannel' + size] = 1; } continue; }
@@ -302,7 +304,11 @@ async function pushChanges(cfg, state, events) {
           date: String(t),
           time: String(t),
           title: title || 'Raid',
-          description: `Posted from Zugnomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
+          description: [
+            `Posted from Zugnomics · ${size}-man · ${roles.replace(/\//g, ' / ')} (tanks / healers / DPS)`,
+            Number(inv) > 0 ? `Invites ${Number(inv)} minutes before the start.` : '',
+            note ? note.slice(0, 200) : '',
+          ].filter(Boolean).join('\n'),
         };
         if (cfg.leaderId) body.leaderId = cfg.leaderId;
         const res = await send(cfg, 'POST', `${API}/servers/${cfg.serverId}/channels/${channel}/event`, body);
@@ -543,7 +549,7 @@ async function startBot(getCfg, onSetup, tick) {
         if (sub === 'status') {
           const cfg = getCfg();
           const st = loadState();
-          return i.reply({ content: `**Zugnomics bot**\n${summary(cfg)}\n${cfg.ready ? 'Syncing with Raid-Helper.' : 'Not syncing yet: missing ' + cfg.missing.join(', ') + '. Run `/zugnomics setup`.'}\nRaid nights posted from the game: ${Object.keys(st.created).length}`, ...EPHEMERAL });
+          return i.reply({ content: `**Zugnomics bot ${VERSION}**\n${summary(cfg)}\n${cfg.ready ? 'Syncing with Raid-Helper.' : 'Not syncing yet: missing ' + cfg.missing.join(', ') + '. Run `/zugnomics setup`.'}\nRaid nights posted from the game: ${Object.keys(st.created).length}`, ...EPHEMERAL });
         }
         if (sub === 'name') {
           const user = i.options.getUser('member');
@@ -689,6 +695,7 @@ async function startBot(getCfg, onSetup, tick) {
 
   if (cfg.botToken) client = await startBot(getCfg, onSetup, tick);
   else if (!cfg.ready) fail('Without a bot token, fill in config.json by hand (see config.example.json): missing ' + cfg.missing.join(', ') + '.');
+  log(`Zugnomics bot ${VERSION}`);
   log(cfg.ready
     ? `Raid-Helper server ${cfg.serverId}, both ways${client ? ', watching Discord' : ''}, checking every ${cfg.every} s. Ctrl+C to stop.`
     : 'Waiting for setup: run /zugnomics setup in your Discord server. Ctrl+C to stop.');
