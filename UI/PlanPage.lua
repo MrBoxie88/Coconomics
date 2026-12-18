@@ -364,11 +364,11 @@ local function build(page)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(PL.Link(d.id))
             local int = d.int
-            if int.note then GameTooltip:AddLine(" "); GameTooltip:AddLine("Priority note: " .. int.note, 0.37, 0.83, 0.76, true) end
+            if int.note then GameTooltip:AddLine(" "); GameTooltip:AddLine("Priority note: " .. int.note, 0.71, 0.55, 0.94, true) end
             if #int.sr > 0 then
                 local t = {}
                 for _, n in ipairs(int.sr) do local b = SRP and SRP.Bonus(n, d.id) or 0; t[#t + 1] = n .. (b > 0 and (" +" .. b) or "") end
-                GameTooltip:AddLine("Reserved: " .. table.concat(t, ", "), 0.96, 0.64, 0.35, true)
+                GameTooltip:AddLine("Reserved: " .. table.concat(t, ", "), 0.90, 0.72, 0.31, true)
             end
             if #int.wish > 0 or #int.tmb > 0 then
                 local t = {}

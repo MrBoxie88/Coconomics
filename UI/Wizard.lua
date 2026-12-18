@@ -369,7 +369,7 @@ end
 
 function CC.OpenWizard()
     if CC.GuildSystem.InGuild() and not L.CanEdit() then
-        CC.Print("Only your guild's officers can set up Zugnomics. Ask one to run |cff5fd3c2/zug setup|r.")
+        CC.Print("Only your guild's officers can set up Zugnomics. Ask one to run |cffb48cf0/zug setup|r.")
         return
     end
     if not frame then build() end

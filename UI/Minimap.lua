@@ -41,9 +41,9 @@ local function create()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Zugnomics", 0.96, 0.92, 0.86)
         local s = CC.session
-        if s and not s.closed then GameTooltip:AddLine(("Session running · %d item%s"):format(#s.items, #s.items == 1 and "" or "s"), 0.37, 0.83, 0.76) end
+        if s and not s.closed then GameTooltip:AddLine(("Session running · %d item%s"):format(#s.items, #s.items == 1 and "" or "s"), 0.71, 0.55, 0.94) end
         local l = CC.Version.Latest()
-        if l then GameTooltip:AddLine(("Update available: %s (you have %s)"):format(l.v, CC.VERSION), 0.96, 0.64, 0.35) end
+        if l then GameTooltip:AddLine(("Update available: %s (you have %s)"):format(l.v, CC.VERSION), 0.90, 0.72, 0.31) end
         GameTooltip:AddLine("Left-click: open   Right-click: loot popup", 0.7, 0.64, 0.54)
         GameTooltip:Show()
     end)

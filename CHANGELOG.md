@@ -1,12 +1,17 @@
 # Zugnomics
 
+## 0.11.0
+
+- **New look** to match the Zugnomics logo: dark purple with gold trim, gold corner ornaments on every window, painted icons for every page in the sidebar, and the Zugnomics crest beside each page title
+- The Zugnomics name in chat and in the AddOns list is purple and gold
+- **Zugnomics bot 1.1.0:** raid nights posted in game go to Discord with their invite time and note, and the bot shows its version when it starts and in `/zugnomics status`. To update, copy the new `zugnomics-bot.js` and `package.json` over the old ones and keep `config.json` and `state.json`
+
 ## 0.10.1
 
 - Tonight bar: shows the last five sessions (earlier ones are counted, and all are in the night report) and no longer covers the Night report button
 - Adding an item while a test session is still open (from `/zug test`) in a group starts a real session, so the group gets it, instead of adding it to the test only you can see
 - Surnames: a loot session from a leader whose name came without its surname was ignored by everyone else, and raiders who answered could still show as "No addon". Names are now matched with and without the surname
 - Two characters on one account with the same first name (Coconut Crackalot and Coconut Dotalot) shared one saved full name, so one of them sent loot sessions under the other's name and nobody accepted them. The full name is now kept per character, learned from the server at login, and corrected as soon as one of your own messages comes back under another name
-- **Zugnomics bot 1.1.0:** raid nights posted in game go to Discord with their invite time and note, and the bot shows its version when it starts and in `/zugnomics status`. To update, copy the new `zugnomics-bot.js` and `package.json` over the old ones and keep `config.json` and `state.json`
 - `/zug comm` checks whether Zugnomics messages get through between players (what the game answered for each send, and what arrived)
 
 ## 0.10.0

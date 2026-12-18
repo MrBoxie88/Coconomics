@@ -15,6 +15,8 @@ local SYSTEMS = {
 CC.SYSTEMS = SYSTEMS
 
 -- key, label, icon, build(page) -> refresh fn; soon = shown but not clickable yet
+-- pages with a painted icon in Media/Icons (page-<key>.tga)
+local PAGE_ART = { session = true, plan = true, signups = true, roster = true, standings = true, ledger = true, history = true, stats = true, settings = true }
 function CC.RegisterPage(key, label, icon, build, soon)
     PAGES[key] = { key = key, label = label, icon = icon, build = build, soon = soon }
     ORDER[#ORDER + 1] = key
@@ -53,8 +55,13 @@ function CC.PageHeader(page, title, sub)
     h:SetHeight(68)
     W.Fill(h, "header", 1)
     local line = W.Line(h, "line"); line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
+    -- the Zugnomics crest beside every page's title
+    h.crest = h:CreateTexture(nil, "ARTWORK")
+    h.crest:SetTexture(W.MEDIA .. "crest")
+    h.crest:SetSize(48, 48)
+    h.crest:SetPoint("LEFT", 16, 0)
     h.title = W.Text(h, 20, "text", "head")
-    h.title:SetPoint("TOPLEFT", 24, sub and -15 or -24)
+    h.title:SetPoint("TOPLEFT", 74, sub and -15 or -24)
     h.title:SetText(title or "")
     h.sub = W.Text(h, 11, "dim")
     h.sub:SetPoint("TOPLEFT", h.title, "BOTTOMLEFT", 0, -5)
@@ -102,8 +109,11 @@ local function build()
         local b = CreateFrame("Button", nil, side)
         b:SetHeight(40)
         b.box = W.Box(b, "raise", "border", 8)
-        b.icon = W.Icon(b, p.icon, 18, "dim")
-        b.icon:SetPoint("LEFT", 12, 0)
+        -- painted page icons (Media/Icons/page-<key>), in full colour
+        local art = PAGE_ART[key]
+        b.icon = W.Icon(b, art and ("page-" .. key) or p.icon, art and 30 or 18, "dim")
+        b.icon:SetPoint("LEFT", art and 7 or 12, 0)
+        b.art = art
         b.t = W.Text(b, 13, "dim", "bold")
         b.t:SetPoint("LEFT", b.icon, "RIGHT", 12, 0)
         b.t:SetText(p.label)
@@ -120,7 +130,13 @@ local function build()
             if on then self.box:Show() elseif self:IsMouseOver() and not p.soon then self.box:Show(); self.box:SetBorder(0, 0, 0, 0) else self.box:Hide() end
             if on then self.box:SetBorder("border", 1) end
             local c = on and "text" or (self:IsMouseOver() and not p.soon and "sub" or "dim")
-            self.t:SetTextColor(W.Color(c)); self.icon:SetVertexColor(W.Color(on and "lagoonText" or c))
+            self.t:SetTextColor(W.Color(c))
+            if self.art then
+                self.icon:SetVertexColor(1, 1, 1)
+                self.icon:SetAlpha(on and 1 or (self:IsMouseOver() and 0.95 or 0.72))
+            else
+                self.icon:SetVertexColor(W.Color(on and "lagoonText" or c))
+            end
         end
         b:SetScript("OnEnter", function(self) self:Paint() end)
         b:SetScript("OnLeave", function(self) self:Paint() end)

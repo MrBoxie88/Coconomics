@@ -61,7 +61,7 @@ local function note(name, v)
         end
         if not told then
             told = true
-            CC.Print(("|cfff4a259Update available:|r Zugnomics %s is out (%s has it). You have %s. Update in the CurseForge app, or /zug update for the links."):format(d.latestSeen.v, d.latestSeen.by, CC.VERSION))
+            CC.Print(("|cffe6b84fUpdate available:|r Zugnomics %s is out (%s has it). You have %s. Update in the CurseForge app, or /zug update for the links."):format(d.latestSeen.v, d.latestSeen.by, CC.VERSION))
         end
         CC:Fire("UPDATE_AVAILABLE")
     end
@@ -142,7 +142,7 @@ CC:On("LOGIN", function()
         local l = V.Latest()
         if l and not told then
             told = true
-            CC.Print(("|cfff4a259Update available:|r Zugnomics %s is out. You have %s. /zug update for the links."):format(l.v, CC.VERSION))
+            CC.Print(("|cffe6b84fUpdate available:|r Zugnomics %s is out. You have %s. /zug update for the links."):format(l.v, CC.VERSION))
         end
         CC:Fire("UPDATE_AVAILABLE")
     end)

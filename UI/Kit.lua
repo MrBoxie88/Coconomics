@@ -1,7 +1,7 @@
 local _, CC = ...
 
 -- Zugnomics' own widgets: rounded boxes, buttons, pills, lists, switches.
--- Colours and fonts come from the design canvas (Husk, Shell, Milk, Lagoon, Sunset, Crown, Coral).
+-- Colours and fonts: one palette below, dark purple with gold trim to match the Zugnomics logo.
 local W = {}
 CC.W = W
 
@@ -9,12 +9,14 @@ local MEDIA = "Interface\\AddOns\\Zugnomics\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 W.MEDIA = MEDIA
 
+-- Zugnomics look: dark purple with gold trim, from the logo. The names are the old ones
+-- (lagoon is the main accent, now purple; sunset and crown are gold) so every page follows.
 local HEX = {
-    husk = "120e0a", deep = "0f0b08", header = "140f0b", shell = "1a1410", raise = "231b15", hover = "2a2119",
-    line = "2a2119", lineSoft = "221a14", border = "352a20",
-    text = "f4ebdb", sub = "d9ccb6", dim = "b3a28a", mute = "9a8a71",
-    lagoon = "3fc7b3", lagoonText = "5fd3c2", lagoonDeep = "0e2622", lagoonInk = "08201c",
-    sunset = "f4a259", crown = "f2c14e", coral = "ff8f80", mint = "a9d98b", selRow = "1d2a25",
+    husk = "100b16", deep = "0c0812", header = "140e1c", shell = "1a1324", raise = "241a31", hover = "2c2039",
+    line = "2e2438", lineSoft = "231b2c", border = "4a3a2c", gold = "b8913f",
+    text = "f3ead6", sub = "d8ccb4", dim = "b0a184", mute = "8f8170",
+    lagoon = "8e5bd6", lagoonText = "b48cf0", lagoonDeep = "2a1a40", lagoonInk = "fbf5ff",
+    sunset = "d9a441", crown = "f2d06b", coral = "ff8f80", mint = "a9d98b", selRow = "2a1d3a",
     epic = "c98cf8",
 }
 local COLORS = {}
@@ -582,7 +584,23 @@ function W.Window(name, width, height)
     f:SetMovable(true)
     f:Hide()
     f:SetScale(CC.DB().scale or 1)
-    f.box = W.Box(f, "husk", "border", 12, 0.98)
+    f.box = W.Box(f, "husk", "gold", 12, 0.98)
+    -- gold corner ornaments, on a layer above everything in the window (it takes no clicks)
+    local trim = CreateFrame("Frame", nil, f)
+    trim:SetAllPoints()
+    trim:SetFrameLevel(f:GetFrameLevel() + 60)
+    local big = width >= 600 and height >= 400
+    local size, out = big and 54 or 40, big and 10 or 8
+    local CORNERS = { { "TOPLEFT", -out, out, 0, 1, 0, 1 }, { "TOPRIGHT", out, out, 1, 0, 0, 1 },
+        { "BOTTOMLEFT", -out, -out, 0, 1, 1, 0 }, { "BOTTOMRIGHT", out, -out, 1, 0, 1, 0 } }
+    for _, c in ipairs(CORNERS) do
+        local t = trim:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(MEDIA .. "corner")
+        t:SetSize(size, size)
+        t:SetPoint(c[1], f, c[1], c[2], c[3])
+        t:SetTexCoord(c[4], c[5], c[6], c[7])
+    end
+    f.trim = trim
     -- anything can be the drag handle
     function f:DragBy(region)
         region:EnableMouse(true)

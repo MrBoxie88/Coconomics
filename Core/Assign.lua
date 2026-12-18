@@ -96,7 +96,7 @@ CC:On("COMM", function(kind, d, who)
     if who ~= CC.Me() then AS.Data()[d.b] = d.t:sub(1, 2000) end
     local jobs = AS.JobsFor(d.b, CC.Me())
     if #jobs > 0 then
-        CC.Print(("|cfff4a259%s|r · your job: |cff5fd3c2%s|r"):format(d.b, table.concat(jobs, ", ")))
+        CC.Print(("|cffe6b84f%s|r · your job: |cffb48cf0%s|r"):format(d.b, table.concat(jobs, ", ")))
         if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
             pcall(RaidNotice_AddMessage, RaidWarningFrame, d.b .. ": " .. table.concat(jobs, ", "), ChatTypeInfo.RAID_WARNING)
         end

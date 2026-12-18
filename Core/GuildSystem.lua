@@ -129,7 +129,7 @@ local function apply(sys, by, t, quiet)
     if d.system ~= sys then
         d.system = sys
         if not quiet and by ~= CC.Me() then
-            CC.Print(("Your guild's loot system is now |cff5fd3c2%s|r (set by %s)."):format((CC.SYSTEMS and CC.SYSTEMS[sys] and CC.SYSTEMS[sys][1]) or sys, by or "an officer"))
+            CC.Print(("Your guild's loot system is now |cffb48cf0%s|r (set by %s)."):format((CC.SYSTEMS and CC.SYSTEMS[sys] and CC.SYSTEMS[sys][1]) or sys, by or "an officer"))
         end
     end
     CC:Fire("SYSTEM", sys)

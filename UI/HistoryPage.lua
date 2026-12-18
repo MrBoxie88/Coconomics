@@ -64,7 +64,7 @@ local function build(page)
             GameTooltip:SetHyperlink(e.l)
             if e.n then GameTooltip:AddLine(" "); GameTooltip:AddLine("Note: " .. e.n, 0.85, 0.8, 0.71, true) end
             if e.o then GameTooltip:AddLine("Awarded by " .. e.o, 0.6, 0.54, 0.44) end
-            if e.re then GameTooltip:AddLine("Re-awarded from " .. e.re .. (e.fix and (" by " .. e.fix) or ""), 0.96, 0.64, 0.35) end
+            if e.re then GameTooltip:AddLine("Re-awarded from " .. e.re .. (e.fix and (" by " .. e.fix) or ""), 0.90, 0.72, 0.31) end
             GameTooltip:AddLine(CC.Ledger.CanEdit() and "Right-click: change the winner or undo · Shift+right-click: remove from your list" or "Shift+right-click: remove from your list", 0.6, 0.54, 0.44)
             GameTooltip:Show()
         end)

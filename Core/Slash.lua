@@ -50,7 +50,7 @@ SlashCmdList.ZUGNOMICS = function(msg)
             CC.Print("Test system off. Back to your guild's: " .. ((CC.SYSTEMS[CC.DB().system] or {})[1] or CC.DB().system) .. ".")
         elseif alias[want] then
             CC.GuildSystem.SetTest(alias[want])
-            CC.Print(("Testing |cff5fd3c2%s|r on your client only (nothing is sent to the guild). /zug test runs a practice session. /zug testsystem off goes back."):format(CC.SYSTEMS[alias[want]][1]))
+            CC.Print(("Testing |cffb48cf0%s|r on your client only (nothing is sent to the guild). /zug test runs a practice session. /zug testsystem off goes back."):format(CC.SYSTEMS[alias[want]][1]))
         else
             CC.Print("/zug testsystem council | dkp | epgp | hybrid | sr | off" .. (CC.GuildSystem.Testing() and (" · now testing " .. CC.GuildSystem.Testing()) or ""))
         end
@@ -58,7 +58,7 @@ SlashCmdList.ZUGNOMICS = function(msg)
         CC.OpenCheck("buffs")
     elseif cmd == "version" or cmd == "versions" then
         local l = CC.Version.Latest()
-        CC.Print(("You have Zugnomics %s. %s"):format(CC.VERSION, l and ("|cfff4a259%s is out|r: /zug update for the links."):format(l.v) or "That's the newest anyone in your guild runs."))
+        CC.Print(("You have Zugnomics %s. %s"):format(CC.VERSION, l and ("|cffe6b84f%s is out|r: /zug update for the links."):format(l.v) or "That's the newest anyone in your guild runs."))
         CC.OpenCheck("versions")
     elseif cmd == "update" or cmd == "download" then
         CC.Version.ShowUpdate()

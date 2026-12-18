@@ -4,7 +4,7 @@ Zugnomics = CC
 do
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local v = meta and meta("Zugnomics", "Version")
-    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.10.1"
+    CC.VERSION = (type(v) == "string" and v:match("^%d+[%.%d]*$")) and v or "0.11.0"
 end
 -- where players get updates
 CC.DOWNLOAD = {
@@ -72,7 +72,7 @@ function CC.SetMyName(full)
     if old ~= full then CC:Fire("MYNAME", full, old) end
 end
 function CC.Print(msg)
-    print("|cff3fc7b3Zug|r|cfff4a259nomics|r: " .. tostring(msg))
+    print("|cffb48cf0Zug|r|cffe6b84fnomics|r: " .. tostring(msg))
 end
 function CC.Trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 function CC.ItemID(link)
@@ -395,12 +395,12 @@ takeover:SetScript("OnEvent", function(_, event, name)
     end
     -- logged in: tell them what happened
     if not CC.dormant then
-        if CC.copiedOld then print("|cff3fc7b3Zug|r|cfff4a259nomics|r: your Coconomics data was copied over.") end
+        if CC.copiedOld then print("|cffb48cf0Zug|r|cffe6b84fnomics|r: your Coconomics data was copied over.") end
         return
     end
     StaticPopupDialogs.ZUGNOMICS_TAKEOVER = {
-        text = (CC.copiedOld and "Coconomics is now |cff3fc7b3Zug|r|cfff4a259nomics|r.\n\nYour Coconomics data was copied over and Coconomics has been turned off. Reload to finish, then you can delete the Coconomics folder."
-            or "|cff3fc7b3Zug|r|cfff4a259nomics|r replaces Coconomics, which has been turned off.\n\nReload to finish, then you can delete the Coconomics folder."),
+        text = (CC.copiedOld and "Coconomics is now |cffb48cf0Zug|r|cffe6b84fnomics|r.\n\nYour Coconomics data was copied over and Coconomics has been turned off. Reload to finish, then you can delete the Coconomics folder."
+            or "|cffb48cf0Zug|r|cffe6b84fnomics|r replaces Coconomics, which has been turned off.\n\nReload to finish, then you can delete the Coconomics folder."),
         button1 = "Reload now", button2 = "Later",
         OnAccept = function() ReloadUI() end,
         timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,

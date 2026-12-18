@@ -159,7 +159,7 @@ function G.Import(text, name)
     for _, s in ipairs(list) do
         if G.Count(s) > 0 then G.Save(s, s.name); n = n + 1 end
     end
-    for _, w in ipairs(warn) do CC.Print("|cfff4a259" .. w .. "|r") end
+    for _, w in ipairs(warn) do CC.Print("|cffe6b84f" .. w .. "|r") end
     return n
 end
 
@@ -340,7 +340,7 @@ function G.Apply(s)
         for i, p in ipairs(spare) do if p.class == slot.class then hit = i; break end end
         if hit then need[spare[hit].name] = slot.g; table.remove(spare, hit) else missing[#missing + 1] = CLASSES[slot.class] end
     end
-    if #missing > 0 then CC.Print("|cfff4a259Not in the raid:|r " .. table.concat(missing, ", ")) end
+    if #missing > 0 then CC.Print("|cffe6b84fNot in the raid:|r " .. table.concat(missing, ", ")) end
     if not next(need) then return finish("Nobody from \"" .. (s.name or "?") .. "\" is in the raid.") end
     busy, passes = true, 0
     driver:RegisterEvent("GROUP_ROSTER_UPDATE")

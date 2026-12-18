@@ -80,7 +80,7 @@ local function update()
             keep[#keep + 1] = e
             if left <= 20 * 60 and not e.warned20 then
                 e.warned20 = true
-                CC.Print(("|cfff4a259%d minutes left|r to trade %s to %s."):format(math.max(0, math.floor(left / 60)), e.link, e.who))
+                CC.Print(("|cffe6b84f%d minutes left|r to trade %s to %s."):format(math.max(0, math.floor(left / 60)), e.link, e.who))
                 if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
             elseif left <= 5 * 60 and not e.warned5 then
                 e.warned5 = true
