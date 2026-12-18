@@ -24,7 +24,7 @@ function AS.Parse(text)
     local out = {}
     local raid = {}
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         if n then raid[n:lower()] = n end
     end
     for line in (text or ""):gmatch("[^\n]+") do

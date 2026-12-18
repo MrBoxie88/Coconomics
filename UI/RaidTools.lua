@@ -156,13 +156,17 @@ function CC.RaidTools(page, top)
             local t = RN.Tonight()
             local n = #RN.Bench()
             T.bench:SetLabel(n > 0 and ("Bench (" .. n .. ")") or "Bench")
+            -- the on-time bonus pays points: only for DKP, EP/GP and Council + points
+            local pts = CC.GuildSystem.UsesPoints()
+            T.onTime:SetShown(pts)
+            T.note:ClearAllPoints(); T.note:SetPoint("RIGHT", -16, 0); T.note:SetPoint("LEFT", pts and T.onTime or T.bench, "RIGHT", 12, 0)
             T.onTime:SetLabel(t.onTime and "Bonus paid" or "On-time bonus")
             T.onTime.textRGB = t.onTime and { W.Color("mint") } or nil
             if T.onTime.Paint then T.onTime:Paint() end
             local bits = {}
             if t.rc then bits[#bits + 1] = ("Ready check %s: %s"):format(CC.Clock(t.rc.t),
                 (t.rc.flask + t.rc.food) == 0 and "everyone ready" or (t.rc.flask .. " no flask, " .. t.rc.food .. " no food")) end
-            if t.onTime then bits[#bits + 1] = "bonus paid " .. CC.Clock(t.onTime) end
+            if t.onTime and pts then bits[#bits + 1] = "bonus paid " .. CC.Clock(t.onTime) end
             T.note:SetText(table.concat(bits, " · "))
             y = y + 58
         end

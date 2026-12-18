@@ -44,7 +44,7 @@ function CC.BuildCouncil()
     add(CC.MasterLooter())
     for n in (d.council.names or ""):gmatch("[^,;%s]+") do add(n) end
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         local ri = n and CC.GuildRank(n)
         if ri and ri <= (d.council.maxRank or 1) then add(n) end
         if UnitIsGroupLeader and UnitIsGroupLeader(u) then add(n) end

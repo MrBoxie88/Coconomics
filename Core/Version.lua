@@ -82,7 +82,7 @@ function V.Rows()
     local out = {}
     local waited = V.asked and GetTime() - V.asked > 8
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         if n then
             local s = V.seen[n]
             if not s then for k, x in pairs(V.seen) do if CC.SameName(k, n) then s = x; break end end end

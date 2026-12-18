@@ -71,7 +71,7 @@ local queue, inspecting = {}, nil
 local function nextInspect()
     if inspecting or #queue == 0 then return end
     local u = table.remove(queue, 1)
-    local name = CC.Short(UnitName(u))
+    local name = CC.UnitNameOf(u)
     if not name or GC.rows[name] or not (CanInspect and CanInspect(u)) or (CheckInteractDistance and not CheckInteractDistance(u, 1)) then
         C_Timer.After(0.1, nextInspect); return
     end
@@ -92,7 +92,7 @@ function GC.Check()
     C_Timer.After(4, function()
         queue = {}
         for _, u in ipairs(CC.GroupUnits()) do
-            local n = CC.Short(UnitName(u))
+            local n = CC.UnitNameOf(u)
             if n and not GC.rows[n] and not UnitIsUnit(u, "player") then queue[#queue + 1] = u end
         end
         nextInspect()
@@ -103,9 +103,11 @@ end
 function GC.Rows()
     local out = {}
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         if n then
             local r = GC.rows[n]
+            -- an answer that came in under the full name (with surname)
+            if not r then for k, x in pairs(GC.rows) do if CC.SameName(k, n) then r = x; break end end end
             out[#out + 1] = { name = n, class = select(2, UnitClass(u)), r = r }
         end
     end

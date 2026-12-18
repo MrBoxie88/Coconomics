@@ -222,6 +222,12 @@ function CC.GroupUnits()
     return out
 end
 
+-- a group member's name: mine with my surname (the game leaves it out of UnitName)
+function CC.UnitNameOf(u)
+    if u == "player" or (UnitIsUnit and UnitIsUnit(u, "player")) then return CC.Me() end
+    return CC.Short(UnitName(u))
+end
+
 -- name -> unit for everyone in the group
 function CC.UnitFor(name)
     if not name then return nil end

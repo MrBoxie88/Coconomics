@@ -56,7 +56,7 @@ C.last = nil
 function C.Scan()
     local rows = {}
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         if n then
             local r = C.ScanUnit(u)
             r.name, r.class = n, select(2, UnitClass(u))

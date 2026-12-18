@@ -46,7 +46,7 @@ local function candidates(s, it)
     end
     if not s.test then
         for _, u in ipairs(CC.GroupUnits()) do
-            local n = CC.Short(UnitName(u))
+            local n = CC.UnitNameOf(u)
             -- answers come in under the full name, the group may list them without the surname
             if n and not seen[n] then
                 for name in pairs(it.cands) do if CC.SameName(name, n) then seen[n] = true; break end end

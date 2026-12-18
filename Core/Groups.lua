@@ -199,7 +199,7 @@ function G.RaidRoster()
         end
     else
         for i, u in ipairs(CC.GroupUnits()) do
-            local name = CC.Short(UnitName(u))
+            local name = CC.UnitNameOf(u)
             if name then out[#out + 1] = { name = name, class = select(2, UnitClass(u)), group = 1, index = i, online = true } end
         end
     end

@@ -385,7 +385,7 @@ function RO.Members()
         end
     end
     for _, u in ipairs(CC.GroupUnits()) do
-        local name = u == "player" and CC.Me() or CC.Short(UnitName(u))
+        local name = CC.UnitNameOf(u)
         -- the game leaves the surname out here: someone already listed from the guild isn't new
         if name and not seen[name] then
             for n in pairs(seen) do if CC.SameName(n, name) then seen[name] = true; break end end

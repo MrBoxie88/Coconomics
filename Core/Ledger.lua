@@ -383,7 +383,7 @@ function L.LastSeen(name) return L.State().seen[L.MainOf(name)] end
 function L.RaidNames()
     local out = {}
     for _, u in ipairs(CC.GroupUnits()) do
-        local n = CC.Short(UnitName(u))
+        local n = CC.UnitNameOf(u)
         if n then out[#out + 1] = n end
     end
     return out
