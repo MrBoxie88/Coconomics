@@ -574,11 +574,14 @@ end
 ------------------------------------------------------------------------
 -- a movable window, remembers its place, closes with Escape
 ------------------------------------------------------------------------
-function W.Window(name, width, height)
+function W.Window(name, width, height, strata)
     local f = CreateFrame("Frame", name, UIParent)
     f:SetSize(width, height)
-    f:SetFrameStrata("HIGH")
+    -- big windows share the game's own window layer, so whichever one you clicked last is on top;
+    -- popups and prompts pass a higher layer and stay above everything
+    f:SetFrameStrata(strata or "HIGH")
     f:SetToplevel(true)
+    f:HookScript("OnShow", function(self) self:Raise() end)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetMovable(true)

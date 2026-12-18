@@ -11,7 +11,7 @@ local refresh
 local TEMPLATE = "Main tank: \nOff tank: \nHealers on main tank: \nHealers on off tank: \nRaid healers: \nInterrupts: \nDispels: "
 
 local function build()
-    local f = W.Window("ZugnomicsAssign", 820, 560)
+    local f = W.Window("ZugnomicsAssign", 820, 560, "MEDIUM")
     frame = f
     f:DragBy(f)
     local title = W.Text(f, 19, "text", "head"); title:SetPoint("TOPLEFT", 22, -20); title:SetText("Boss assignments")

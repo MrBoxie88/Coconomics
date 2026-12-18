@@ -16,7 +16,7 @@ local STATE = {
 }
 
 local function build()
-    local f = W.Window("ZugnomicsCheck", 760, 560)
+    local f = W.Window("ZugnomicsCheck", 760, 560, "MEDIUM")
     frame = f
     f:DragBy(f)
     local title = W.Text(f, 19, "text", "head"); title:SetPoint("TOPLEFT", 22, -20); title:SetText("Raid check")

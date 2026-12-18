@@ -85,7 +85,7 @@ end
 
 local function build()
     local d = CC.DB()
-    local f = W.Window("ZugnomicsFrame", 1280, 740)
+    local f = W.Window("ZugnomicsFrame", 1280, 740, "MEDIUM")
     frame = f
 
     -- sidebar
