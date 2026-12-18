@@ -1,5 +1,11 @@
 # Zugnomics
 
+## 0.12.1
+
+- Windows: the Zugnomics window, Raid check and Boss assignments now share the game's window layer, so clicking your bags, character sheet or another window brings it to the front. Popups (loot vote, ready check, prompts) still stay on top
+- Page headers: the line under a page's title stops before the buttons (it used to run under them on the Loot plan), and hovering shows the full text when it's cut off
+- Standings: the title no longer covers the crest
+- Settings: the DKP auction style has a shorter description, with all three styles explained on hover. Any setting whose description gets cut off shows the full text on hover
 ## 0.12.0
 
 - New Professions page in the sidebar, under Roster: search "Who can make…" across the whole guild, filter by profession (with how many crafters each has), hover for the item and its materials, click to whisper the first crafter online
