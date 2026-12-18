@@ -227,7 +227,7 @@ end
 
 local function build(page)
     local U = {}   -- the page's widgets (a table keeps refresh under Lua's upvalue limit)
-    local head = CC.PageHeader(page, "Loot plan", "")
+    local head = CC.PageHeader(page, "Loot plan", " ")
     U.head = head
     local share = head:AddRight(W.Button(page, "Share", 80, 36, "ghost"))
     share:SetScript("OnClick", function() PL.Share() end)

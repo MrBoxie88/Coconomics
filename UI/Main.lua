@@ -76,9 +76,13 @@ function CC.PageHeader(page, title, sub)
         local prev = self.right[#self.right]
         if prev then widget:SetPoint("RIGHT", prev, "LEFT", -(gap or 8), 0) else widget:SetPoint("RIGHT", -52, 0) end
         self.right[#self.right + 1] = widget
+        -- the subtitle stops short of the buttons (cut off with "..." rather than running under them)
+        self.sub:SetPoint("RIGHT", widget, "LEFT", -16, 0)
+        self.sub:SetWordWrap(false)
         return widget
     end
     if frame then frame:DragBy(h) end
+    W.Tip(h, function(self) return self.sub:IsTruncated() and self.title:GetText() or nil end, function(self) return self.sub:GetText() end)
     page.header = h
     return h
 end
