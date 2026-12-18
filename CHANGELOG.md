@@ -19,6 +19,7 @@
 - **New setup wizard** (`/zug setup`): loot system, officers (the guild master can add officers by name), then the settings of the system you picked (council voters and answer time, DKP auctions, EP/GP costs, Council + points, or soft reserve and SR+), then where to get the Discord bot. Raid nights are no longer asked here: they're set when you post raids on the calendar. It ends with Post your first raid or a test session
 - Settings › Import & export: a Discord row links to the Zugnomics bot
 - Fixes for WoW Forever's API: item names, icons and item levels now use `C_Item` (the old `GetItemInfo` and `GetItemIcon` don't exist there), and professions come from `GetProfessions`
+- Adding an item while a test session is still open (from `/zug test`) in a group starts a real session, so the group gets it, instead of adding it to the test only you can see
 - No more Lua errors when chat is hidden from addons (when you die or in combat): those lines are skipped
 - Loot window: your DKP sits under the timer, and the subtitle no longer runs under it
 

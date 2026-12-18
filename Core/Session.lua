@@ -279,6 +279,13 @@ function CC:StartSession(links, boss)
     local items = newItems(links, boss)
     if #items == 0 then CC.Print("No items to council."); return end
     local s = CC.session
+    -- a test session still open (from /zug test) is only on this screen: in a group, a real
+    -- session takes its place, or nobody else would ever see the items
+    if s and not s.closed and s.test and IsInGroup and IsInGroup() then
+        CC.session = nil; s = nil
+        CC:Fire("SESSION", true)
+        CC.Print("Closed the test session so the group gets this one.")
+    end
     if s and not s.closed and s.owner == CC.Me() then return CC:AddItems(links, boss) end
     local d = CC.DB()
     local sys = SYSTEMS[d.system] and d.system or "council"
@@ -299,7 +306,7 @@ end
 
 function CC:AddItems(links, boss)
     local s = CC.session
-    if not s or s.closed then return CC:StartSession(links, boss) end
+    if not s or s.closed or (s.test and IsInGroup and IsInGroup()) then return CC:StartSession(links, boss) end
     if s.owner ~= CC.Me() then CC.Print("Only " .. s.owner .. " can add items to this session."); return end
     local from = #s.items + 1
     local items = newItems(links, boss)
