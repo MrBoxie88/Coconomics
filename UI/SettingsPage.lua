@@ -134,7 +134,7 @@ local function build(page)
     local R = CC.Points.Rules()
     local dkp = W.Card(body, "DKP bidding")
     local style = W.Segmented(body, { { "open", "Open" }, { "sealed", "Sealed" }, { "second", "2nd price" } }, function(k) R.style = k end, 32)
-    dkp:Row("Auction style", "Sealed hides bids; 2nd price pays the next bid + 1", style)
+    dkp:Row("Auction style", "Who sees bids, and what the winner pays", style).full = "Open: everyone sees the bids. Sealed: only the loot master sees the bids, and the winner pays their bid. 2nd price: sealed too, but the winner pays the second-highest bid + 1."
     local minBid = W.Stepper(body, 0, 1000, 5, function(v) R.minBid = v end)
     dkp:Row("Minimum bid", "Lower bids are refused", minBid)
     local step = W.Stepper(body, 1, 100, 1, function(v) R.bidStep = v end)

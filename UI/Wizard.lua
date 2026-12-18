@@ -145,7 +145,7 @@ local function build()
 
     local sd = set("dkp", "Raiders earn points for showing up and bid them on loot.")
     sd.style = W.Segmented(sd, { { "open", "Open" }, { "sealed", "Sealed" }, { "second", "2nd price" } }, function(k) pick.style = k end, 32)
-    sd:Row("Auction style", "Sealed hides bids; 2nd price pays the next bid + 1", sd.style)
+    sd:Row("Auction style", "Who sees bids, and what the winner pays", sd.style)
     sd.minBid = W.Stepper(sd, 0, 1000, 5, function(v) pick.minBid = v end)
     sd:Row("Minimum bid", "Lower bids are refused", sd.minBid)
     sd.zs = W.Switch(sd, function(v) pick.zeroSum = v end)

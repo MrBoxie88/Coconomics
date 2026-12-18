@@ -533,6 +533,11 @@ function W.Card(parent, title, desc)
             r.help:SetPoint("TOPLEFT", r.label, "BOTTOMLEFT", 0, -4)
             r.help:SetPoint("RIGHT", control, "LEFT", -12, 0)
             r.help:SetText(help)
+            r.help:SetWordWrap(false)
+            -- a long help line gets cut off beside a wide control: hovering the row shows all of it
+            r.full = help
+            r:EnableMouse(true)
+            tip(r, function(self) return (self.help:IsTruncated() or self.full ~= help) and label or nil end, function() return r.full end)
         end
         control:SetParent(r)
         control:ClearAllPoints()
