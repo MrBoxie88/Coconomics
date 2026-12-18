@@ -165,7 +165,7 @@ local function receive(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" or type(sender) ~= "string" or not CHANNELS[channel] then return end
     local who = CC.Short(sender)
     if not who or who == CC.Me() then return end
-    -- "hello me": a whisper I sent myself to learn the name the server gives me
+    -- "hello me": a message I sent to learn the name the server gives me
     local probe = text:match("^ME~(%w+)$")
     if probe then
         if probe == myProbe then CC.SetMyName(who) end
@@ -173,9 +173,10 @@ local function receive(prefix, text, channel, sender)
     end
     local kind, id, index, total, slice = text:match("^(%w+)~(%x+)~(%x+)~(%x+)~(.*)$")
     if not kind then return end
-    -- my own message, echoed back before I knew my surname
+    -- my own message coming back under a name I didn't expect: before I knew my surname, or with
+    -- a wrong one saved (another character with the same first name). The server's name is right.
     local mine = CC.Short(UnitName("player"))
-    if not CC.HasSurname(CC.Me()) and CC.FirstName(who) == mine then
+    if CC.FirstName(who) == CC.FirstName(mine) then
         local at = sentIds[kind .. ":" .. tonumber(id, 16)]
         if at and GetTime() - at < 30 then CC.SetMyName(who); return end
     end
@@ -218,13 +219,18 @@ f:SetScript("OnEvent", function(_, event, ...)
         elseif RegisterAddonMessagePrefix then
             RegisterAddonMessagePrefix(PREFIX)
         end
-        -- ask the server for my own full name: whisper myself
+        -- ask the server for my own full name: a message to the guild (or group) comes back to me
+        -- with it. A whisper to myself doesn't work: whispers need the surname I don't know yet.
         myProbe = tostring(math.random(100000, 999999))
-        local me = UnitName("player")
-        if me then
-            if C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, "ME~" .. myProbe, "WHISPER", me)
-            elseif SendAddonMessage then pcall(SendAddonMessage, PREFIX, "ME~" .. myProbe, "WHISPER", me) end
+        local send = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+        local function ask()
+            if not send then return end
+            local ch = (IsInGuild and IsInGuild()) and "GUILD" or CC.GroupChannel()
+            if ch then pcall(send, PREFIX, "ME~" .. myProbe, ch)
+            else pcall(send, PREFIX, "ME~" .. myProbe, "WHISPER", UnitName("player")) end
         end
+        ask()
+        C_Timer.After(15, ask)
         CC:Fire("LOGIN")
     elseif not CC.dormant then
         local prefix, text, channel, sender = ...

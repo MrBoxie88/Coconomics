@@ -42,13 +42,19 @@ function CC.SameName(a, b)
 end
 
 -- my own name with my surname: the game's UnitName leaves it out, so Comm learns it from the
--- server (the name my own messages come back with) and it's kept per character
+-- server (the name my own messages come back with) and it's kept per character. Kept by the
+-- character's GUID: two characters can share a first name (Coconut Crackalot, Coconut Dotalot)
 local myFull
+local function myKey()
+    local g = UnitGUID and CC.Readable(UnitGUID("player"))
+    return g and ("guid:" .. g) or nil
+end
 function CC.Me()
     if myFull then return myFull end
     local base = CC.Short(UnitName("player"))
     local d = ZugnomicsDB and ZugnomicsDB.myNames
-    local saved = d and base and d[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")]
+    local key = myKey()
+    local saved = d and base and key and d[key]
     if saved and CC.FirstName(saved) == base then myFull = saved; return saved end
     return base
 end
@@ -60,7 +66,8 @@ function CC.SetMyName(full)
     myFull = full
     if ZugnomicsDB then
         ZugnomicsDB.myNames = ZugnomicsDB.myNames or {}
-        ZugnomicsDB.myNames[base .. "@" .. ((GetRealmName and GetRealmName()) or "?")] = full
+        local key = myKey()
+        if key then ZugnomicsDB.myNames[key] = full end
     end
     if old ~= full then CC:Fire("MYNAME", full, old) end
 end
