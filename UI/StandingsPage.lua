@@ -27,7 +27,6 @@ local function build(page)
     head:AddRight(W.Input(page, 190, "Search players", nil, function(t) filter = CC.Trim(t):lower(); page.refresh() end))
     local seg = W.Segmented(head, { { "dkp", "DKP" }, { "epgp", "EP/GP" } }, function(k) mode = k; page.refresh() end)
     seg:SetPoint("LEFT", head.title, "RIGHT", 18, 0)
-    head.title:SetPoint("TOPLEFT", 24, -15)
 
     -- right: the selected player
     local aside = CreateFrame("Frame", nil, page)
