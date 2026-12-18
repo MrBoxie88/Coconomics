@@ -665,12 +665,13 @@ end
 local handlers = {}
 
 handlers.SS = function(d, who, channel)
-    if type(d.id) ~= "string" or type(d.o) ~= "string" or d.o ~= who then return end
+    -- the owner's own name may lack the surname (the game leaves it out), the sender's has it
+    if type(d.id) ~= "string" or type(d.o) ~= "string" or not CC.SameName(d.o, who) then return end
     if not trustedOwner(who, channel, d) then return end
     local s = CC.session
     local fresh = not (s and s.id == d.id)
     if fresh then
-        s = { id = d.id, owner = d.o, timeout = math.max(15, math.min(600, tonumber(d.t) or 60)), anonymous = d.a == true,
+        s = { id = d.id, owner = who, timeout = math.max(15, math.min(600, tonumber(d.t) or 60)), anonymous = d.a == true,
             test = d.test == true and channel == "LOCAL", items = {}, council = {}, councilSet = {}, started = time() }
     end
     s.sys = SYSTEMS[d.sys] and d.sys or "council"
@@ -706,7 +707,7 @@ end
 
 handlers.IA = function(d, who)
     local s = CC.session
-    if not (s and d.id == s.id and who == s.owner and type(d.it) == "table") then return end
+    if not (s and d.id == s.id and CC.SameName(who, s.owner) and type(d.it) == "table") then return end
     for _, w in ipairs(d.it) do
         local i, it = readItem(w, s)
         if i and not s.items[i] then s.items[i] = it end
@@ -755,7 +756,7 @@ end
 -- an answer the session owner took by whisper, for a player without Zugnomics
 handlers.RX = function(d, who)
     local s = CC.session
-    if not (s and d.id == s.id and who == s.owner and type(d.w) == "string" and type(d.a) == "table") then return end
+    if not (s and d.id == s.id and CC.SameName(who, s.owner) and type(d.w) == "string" and type(d.a) == "table") then return end
     handlers.RS({ id = d.id, a = d.a, c = d.c }, d.w)
     for i, it in ipairs(s.items) do
         if d.a[i] and it.cands[d.w] then it.cands[d.w].wh = true end
@@ -783,7 +784,7 @@ end
 
 handlers.AW = function(d, who)
     local s = CC.session
-    if not (s and d.id == s.id and who == s.owner) then return end
+    if not (s and d.id == s.id and CC.SameName(who, s.owner)) then return end
     local i = tonumber(d.i) or 0
     local it = s.items[i]
     if not it or type(d.w) ~= "string" then return end
@@ -809,7 +810,7 @@ end
 
 handlers.SE = function(d, who)
     local s = CC.session
-    if not (s and d.id == s.id and who == s.owner) then return end
+    if not (s and d.id == s.id and CC.SameName(who, s.owner)) then return end
     s.closed = true
     CC:Fire("ENDED")
 end

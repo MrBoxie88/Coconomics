@@ -85,6 +85,7 @@ function V.Rows()
         local n = CC.Short(UnitName(u))
         if n then
             local s = V.seen[n]
+            if not s then for k, x in pairs(V.seen) do if CC.SameName(k, n) then s = x; break end end end
             local state
             if s then state = V.Compare(s.v, CC.VERSION) < 0 and "old" or (V.Compare(s.v, CC.VERSION) > 0 and "new" or "ok")
             else state = waited and "none" or "wait" end

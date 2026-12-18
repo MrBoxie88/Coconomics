@@ -47,6 +47,10 @@ local function candidates(s, it)
     if not s.test then
         for _, u in ipairs(CC.GroupUnits()) do
             local n = CC.Short(UnitName(u))
+            -- answers come in under the full name, the group may list them without the surname
+            if n and not seen[n] then
+                for name in pairs(it.cands) do if CC.SameName(name, n) then seen[n] = true; break end end
+            end
             if n and not seen[n] then
                 local _, class = UnitClass(u)
                 out[#out + 1] = { name = n, key = (GetTime() - added > 12) and "NOADDON" or "WAIT", class = class }

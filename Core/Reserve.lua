@@ -300,7 +300,7 @@ CC:On("COMM", function(kind, d, who, channel)
     if channel == "LOCAL" then return end
     local r = SR.Data()
     if kind == "RL" then
-        if type(d.id) ~= "string" or d.o ~= who or not (CC.CanLead(who) or L.IsOfficer(who)) then return end
+        if type(d.id) ~= "string" or not CC.SameName(d.o, who) or not (CC.CanLead(who) or L.IsOfficer(who)) then return end
         r.id, r.o, r.max, r.locked, r.zone = d.id, d.o, math.max(1, math.min(5, tonumber(d.max) or 1)), d.lk == true or nil, type(d.z) == "string" and d.z or nil
         r.list = {}
         if type(d.list) == "table" then
@@ -417,7 +417,7 @@ end)
 CC:On("COMM", function(kind, d, who)
     if kind ~= "AX" then return end
     local s = CC.session
-    if not (s and d.id == s.id and who == s.owner and who ~= CC.Me()) then return end
+    if not (s and d.id == s.id and CC.SameName(who, s.owner) and who ~= CC.Me()) then return end
     local it = s.items[tonumber(d.i) or 0]
     local left = tonumber(d.left)
     if it and left and left > 0 and left <= 30 then
