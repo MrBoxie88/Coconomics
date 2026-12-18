@@ -6,7 +6,7 @@ local RO = CC.Roster
 -- talents, and an overview (raid record, professions, attunements, notes).
 local selName
 local filter, search, tab = "online", "", "gear"
-local view, pfSearch, pfProf, myProf, mySearch = "players", "", nil, nil, ""
+local myProf, mySearch = nil, ""
 local PR = CC.Professions
 
 local function ago(t)
@@ -64,16 +64,7 @@ local function build(page)
     local head = CC.PageHeader(page, "Roster", "Gear, talents and raid records of everyone in the guild")
     local ask = head:AddRight(W.Button(page, "Ask for updates", 140, 36, "ghost"))
     W.Tip(ask, "Ask for updates", "Everyone online with Zugnomics sends their gear, talents and profile again.")
-    ask:SetScript("OnClick", function()
-        RO.AskAll(true)
-        if view == "professions" then PR.FetchAll(true) end
-        CC.Print("Asked the guild for fresh profiles" .. (view == "professions" and " and recipes." or "."))
-    end)
-    local viewSeg = head:AddRight(W.Segmented(page, { { "players", "Players" }, { "professions", "Professions" } }, function(k)
-        view = k
-        if k == "professions" then PR.FetchAll() end
-        page.refresh()
-    end, 34), 12)
+    ask:SetScript("OnClick", function() RO.AskAll(true); CC.Print("Asked the guild for fresh profiles.") end)
 
     ------------------------------------------------------------------
     -- the list
@@ -533,7 +524,7 @@ local function build(page)
         row.icon = W.ItemIcon(row, 22); row.icon:SetPoint("LEFT", 2, 0); row.icon:EnableMouse(false)
         row.getLink = function(self) return self.data and self.data.i and self.data.i > 0 and select(2, C_Item.GetItemInfo(self.data.i)) end
         row.n = W.Text(row, 12, "text", "bold"); row.n:SetPoint("LEFT", row.icon, "RIGHT", 8, 0); row.n:SetPoint("RIGHT", -8, 0); row.n:SetWordWrap(false)
-        row:SetScript("OnEnter", function(self) if self.data then P.recipeTip(self, self.data) end end)
+        row:SetScript("OnEnter", function(self) if self.data then PR.Tip(self, self.data) end end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, function(row, x)
         local link = x.i and x.i > 0 and ("item:" .. x.i) or nil
@@ -546,28 +537,6 @@ local function build(page)
     end)
     PF.list:SetPoint("TOPLEFT", 0, -100); PF.list:SetPoint("BOTTOMRIGHT", 0, 0)
     PF.none = W.Text(PF, 12, "mute", "body", "CENTER"); PF.none:SetPoint("TOP", 0, -150); PF.none:SetWidth(380); PF.none:SetWordWrap(true)
-
-    -- an item's tooltip, its materials and who makes it
-    function P.recipeTip(owner, x, crafters)
-        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-        local okTip = x.i and x.i > 0 and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.i)
-        if not okTip then GameTooltip:SetText(PR.Name(x)) end
-        local mats = PR.Materials(x.s)
-        if mats then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Materials", 0.90, 0.72, 0.31)
-            for _, m in ipairs(mats) do
-                local name = CC.ItemInfo("item:" .. m[1]) or ("item " .. m[1])
-                GameTooltip:AddDoubleLine(name, "x" .. m[2], 1, 1, 1, 1, 1, 1)
-            end
-        end
-        if crafters then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Made by: " .. crafters, 0.71, 0.55, 0.94, true)
-            GameTooltip:AddLine("Click to whisper the first one online", 0.6, 0.6, 0.6)
-        end
-        GameTooltip:Show()
-    end
 
     function P.fillProfs(m)
         local known = PR.Of(m.name)
@@ -611,118 +580,6 @@ local function build(page)
         if mine then PR.MineAll() end
     end
 
-    ------------------------------------------------------------------
-    -- the whole guild: who can make what
-    ------------------------------------------------------------------
-    local G2 = CreateFrame("Frame", nil, page)
-    G2:SetPoint("TOPLEFT", 16, -84); G2:SetPoint("BOTTOMRIGHT", -16, 16)
-    G2:Hide()
-    G2.find = W.Input(G2, 320, "Who can make… (item name)", nil, function(t) pfSearch = (t or ""):lower(); page.refresh() end)
-    G2.find:SetPoint("TOPLEFT", 0, 0)
-    G2.chips = {}
-    local function chip(k)
-        local c = G2.chips[k]
-        if c then return c end
-        c = W.Button(G2, "", 100, 30, "quiet")
-        c:SetScript("OnClick", function(self) pfProf = self.prof; page.refresh() end)
-        G2.chips[k] = c
-        return c
-    end
-    G2.cols = W.Columns(G2, { { "Item", nil }, { "Profession", 150 }, { "Who can make it", 360 } })
-    G2.cols:SetPoint("TOPLEFT", 0, -88); G2.cols:SetPoint("TOPRIGHT", 0, -88)
-    G2.list = W.List(G2, 30, function(row)
-        row.line = W.Line(row, "lineSoft"); row.line:SetPoint("BOTTOMLEFT"); row.line:SetPoint("BOTTOMRIGHT")
-        row.icon = W.ItemIcon(row, 22); row.icon:EnableMouse(false)
-        row.getLink = function(self) return self.data and self.data.i and self.data.i > 0 and select(2, C_Item.GetItemInfo(self.data.i)) end
-        row.cells = { W.Text(row, 12, "text", "bold"), W.Text(row, 11, "dim"), W.Text(row, 12, "sub") }
-        for _, c in ipairs(row.cells) do c:SetWordWrap(false) end
-        row:SetScript("OnEnter", function(self) if self.data then P.recipeTip(self, self.data, self.data.who) end end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row:SetScript("OnClick", function(self)
-            local e = self.data
-            if not e then return end
-            local target = e.firstOnline or e.crafters[1]
-            if target and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. target .. " ") end
-        end)
-    end, function(row, e)
-        G2.cols:Layout(row, function(i) return row.cells[i] end)
-        row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 2, 0)
-        local w1 = row.cells[1]:GetWidth() or 300
-        row.cells[1]:ClearAllPoints(); row.cells[1]:SetPoint("LEFT", row.icon, "RIGHT", 8, 0); row.cells[1]:SetWidth(math.max(60, w1 - 26))
-        local link = e.i and e.i > 0 and ("item:" .. e.i) or nil
-        row.icon:SetItem(link)
-        if not link then row.icon.tex:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(e.s) or 134400) end
-        row.cells[1]:SetText(e.name)
-        local q = link and select(2, CC.ItemInfo(link))
-        local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-        if c then row.cells[1]:SetTextColor(c.r, c.g, c.b) else row.cells[1]:SetTextColor(W.Color("text")) end
-        row.cells[2]:SetText(e.prof)
-        row.cells[3]:SetText(e.whoText)
-    end)
-    G2.list:SetPoint("TOPLEFT", G2.cols, "BOTTOMLEFT", 0, -4); G2.list:SetPoint("BOTTOMRIGHT", 0, 22)
-    G2.none = W.Text(G2, 12, "mute", "body", "CENTER"); G2.none:SetPoint("TOP", G2.list, "TOP", 0, -40); G2.none:SetWidth(520); G2.none:SetWordWrap(true)
-    G2.foot = W.Text(G2, 10, "mute"); G2.foot:SetPoint("BOTTOMLEFT", 2, 2)
-
-    local onlineNow = {}
-    local function fillGuild()
-        wipe(onlineNow)
-        for _, m in ipairs(RO.Members()) do if m.online then onlineNow[m.name] = m.class or true end end
-        local all, counts = PR.All()
-        -- the profession chips
-        local x = 0
-        local items = { { nil, "All" } }
-        for _, c in ipairs(counts) do items[#items + 1] = { c[1], c[1] .. " " .. c[2] } end
-        for k, it in ipairs(items) do
-            local c = chip(k)
-            c.prof = it[1]
-            c:SetLabel(it[2])
-            local w = math.max(60, c.label:GetStringWidth() + 24)
-            c:SetWidth(w)
-            c:ClearAllPoints(); c:SetPoint("TOPLEFT", x, -46)
-            c:SetOn(pfProf == it[1])
-            c:Show()
-            x = x + w + 6
-        end
-        for k = #items + 1, #G2.chips do G2.chips[k]:Hide() end
-        -- the results
-        local rows, crafterSet = {}, {}
-        for _, e in ipairs(all) do
-            if not pfProf or e.prof == pfProf then
-                e.name = PR.Name(e)
-                if pfSearch == "" or e.name:lower():find(pfSearch, 1, true) then
-                    table.sort(e.crafters, function(a, b)
-                        local oa, ob = onlineNow[a] ~= nil, onlineNow[b] ~= nil
-                        if oa ~= ob then return oa end
-                        return a < b
-                    end)
-                    local shown, off = {}, 0
-                    e.firstOnline = nil
-                    for _, n in ipairs(e.crafters) do
-                        crafterSet[n] = true
-                        if onlineNow[n] then
-                            e.firstOnline = e.firstOnline or n
-                            if #shown < 4 then shown[#shown + 1] = CC.Colored(n, type(onlineNow[n]) == "string" and onlineNow[n] or nil) end
-                        else off = off + 1 end
-                    end
-                    if #shown == 0 then
-                        for k = 1, math.min(3, #e.crafters) do shown[#shown + 1] = W.Hex("mute") .. e.crafters[k] .. "|r" end
-                        off = off - #shown
-                    end
-                    e.whoText = table.concat(shown, ", ") .. (off > 0 and (W.Hex("mute") .. "  +" .. off .. " offline|r") or "")
-                    e.who = table.concat(e.crafters, ", ")
-                    rows[#rows + 1] = e
-                end
-            end
-        end
-        table.sort(rows, function(a, b) return a.name < b.name end)
-        G2.list:SetData(rows)
-        local nCrafters = 0
-        for _ in pairs(CC.DB().recipeLists or {}) do nCrafters = nCrafters + 1 end
-        G2.none:SetText(#all == 0 and "No recipes yet. Everyone with Zugnomics shares theirs when asked: Ask for updates, top right. Your own show after you open each profession window once."
-            or (#rows == 0 and "Nobody in the guild can make that yet, as far as Zugnomics knows." or ""))
-        G2.foot:SetText(("%d recipes from %d players · offline players show what they shared last time"):format(#all, nCrafters))
-    end
-
     function page.refresh()
         -- ask the server for a fresh guild list now and then (it answers with GUILD_ROSTER_UPDATE)
         if not page.askedRoster or GetTime() - page.askedRoster > 30 then
@@ -759,11 +616,7 @@ local function build(page)
         local sel
         for _, m in ipairs(all) do if m.name == selName then sel = m end end
         if not sel then sel = mine[1] or rest[1]; selName = sel and sel.name end
-        right:SetShown(sel ~= nil and view == "players")
-        left:SetShown(view == "players")
-        G2:SetShown(view == "professions")
-        viewSeg:Select(view)
-        if view == "professions" then fillGuild() end
+        right:SetShown(sel ~= nil)
         if sel then fillPlayer(sel) end
     end
     RO.AskAll()

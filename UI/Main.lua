@@ -16,6 +16,8 @@ CC.SYSTEMS = SYSTEMS
 
 -- key, label, icon, build(page) -> refresh fn; soon = shown but not clickable yet
 -- pages with a painted icon in Media/Icons (page-<key>.tga)
+-- painted art for a new page: add the key here and drop Media/Icons/page-<key>.tga in (then remove it from PAGE_TEX)
+local PAGE_TEX = { professions = "Interface\\Icons\\Trade_BlackSmithing" }
 local PAGE_ART = { session = true, plan = true, signups = true, roster = true, standings = true, ledger = true, history = true, stats = true, settings = true }
 function CC.RegisterPage(key, label, icon, build, soon)
     PAGES[key] = { key = key, label = label, icon = icon, build = build, soon = soon }
@@ -110,8 +112,12 @@ local function build()
         b:SetHeight(40)
         b.box = W.Box(b, "raise", "border", 8)
         -- painted page icons (Media/Icons/page-<key>), in full colour
-        local art = PAGE_ART[key]
+        local art = PAGE_ART[key] or PAGE_TEX[key]
         b.icon = W.Icon(b, art and ("page-" .. key) or p.icon, art and 30 or 18, "dim")
+        if PAGE_TEX[key] then
+            -- a game icon stands in until the page has painted art
+            b.icon:SetTexture(PAGE_TEX[key]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.icon:SetSize(26, 26)
+        end
         b.icon:SetPoint("LEFT", art and 7 or 12, 0)
         b.art = art
         b.t = W.Text(b, 13, "dim", "bold")

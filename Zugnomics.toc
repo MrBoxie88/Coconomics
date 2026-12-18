@@ -50,6 +50,7 @@ UI\ReportCard.lua
 UI\SignUpsPage.lua
 UI\PostRaid.lua
 UI\RosterPage.lua
+UI\ProfessionsPage.lua
 UI\PlanPage.lua
 UI\StatsPage.lua
 UI\HistoryPage.lua

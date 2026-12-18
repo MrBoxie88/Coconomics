@@ -291,3 +291,25 @@ end)
 CC:On("LOGIN", function()
     C_Timer.After(25, function() pcall(readFojji) end)
 end)
+
+-- an item's tooltip, its materials and (for the guild list) who makes it
+function PR.Tip(owner, x, crafters)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local okTip = x.i and x.i > 0 and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.i)
+    if not okTip then GameTooltip:SetText(PR.Name(x)) end
+    local mats = PR.Materials(x.s)
+    if mats then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Materials", 0.90, 0.72, 0.31)
+        for _, m in ipairs(mats) do
+            local name = CC.ItemInfo("item:" .. m[1]) or ("item " .. m[1])
+            GameTooltip:AddDoubleLine(name, "x" .. m[2], 1, 1, 1, 1, 1, 1)
+        end
+    end
+    if crafters then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Made by: " .. crafters, 0.71, 0.55, 0.94, true)
+        GameTooltip:AddLine("Click to whisper the first one online", 0.6, 0.6, 0.6)
+    end
+    GameTooltip:Show()
+end

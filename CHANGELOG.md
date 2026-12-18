@@ -2,7 +2,7 @@
 
 ## 0.12.0
 
-- Roster › Professions: a new Players | Professions switch at the top of the Roster. Search "Who can make…" across the whole guild, filter by profession (with how many crafters each has), hover for the item and its materials, click to whisper the first crafter online
+- New Professions page in the sidebar, under Roster: search "Who can make…" across the whole guild, filter by profession (with how many crafters each has), hover for the item and its materials, click to whisper the first crafter online
 - The player panel has a Professions tab: each profession with its skill bar and recipe count, and a searchable list of what they can make
 - Your recipes are saved when you open a profession window (the game only shows an addon the recipe list then). With FojjiCore Professions installed, Zugnomics checks its recipe list at login, so no window is needed
 - Recipe lists are only sent when someone asks (opening the Professions view asks the guild, at most once every 10 minutes), and are kept for players who are offline
