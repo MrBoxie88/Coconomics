@@ -1,9 +1,7 @@
 # Zugnomics
 
-## 0.9.0
+## 0.10.0
 
-- **Coconomics is now Zugnomics**, after the guild. It's a new addon folder (Zugnomics): install it, log in once with the old Coconomics folder still there, and Zugnomics copies all your Coconomics data (ledger, history, settings, wishlists, raid nights) and turns Coconomics off. Then `/reload` and delete the Coconomics folder. `/zugnomics` or `/zug` opens it. Zugnomics and older Coconomics versions still talk to each other in raids
-- The Discord bot is now the Zugnomics bot (`/zugnomics setup` in Discord). Copy `config.json` and `state.json` from your old bot folder into the new one to keep its setup
 - New Zugnomics logo: the Z chest in the title bar, minimap button and AddOns list, the full emblem in Settings › About
 - **SR+** (Settings › Soft reserve): reserve rolls get a bonus for each raid a raider signed up for and came to while reserving the same item. Officers set the bonus per raid and how high it can go; it starts over when they win the item or reserve something else. Counted once a night at the first boss kill, kept in the officers' ledger (officers can fix a count by hand), added to rolls automatically and announced: "Rafa rolls 63 +20 (SR+) = 83"
 - **Import softres.it** on a raid in Sign-ups (officers): paste the raid's CSV export and each reserve goes onto that raider's sign-up; guild members who reserved but hadn't answered are signed up as coming, and names that don't match anyone are listed
@@ -17,12 +15,23 @@
 - Raids never close: once a raid is full, new sign-ups go on standby in order and move up when someone drops out (your Zugnomics tells you; players without the addon get a whisper). Officers can move anyone in or onto standby
 - Officers: Post raid (or right-click a day) picks the raid, day, start time, invite time, size, roles and a note; Edit and Delete; Remind whispers everyone online who hasn't answered; Invite all (shift-click for standby and bench too); Make groups sorts the raid from the sign-ups; Add player for anyone without the addon. See all lists everyone with role, spec, note and soft reserve
 - At login, a small window asks about raids in the next week you haven't answered (`/zug signups remind` turns it off or on). `/zug signups` opens the calendar
-- Loot plan shows only the raids open on WoW Forever: Barrow Deeps, Hyjal Summit and Onyxia's Lair (no dungeons or classic raids)
-- Boss kills are recorded automatically by every raider's Zugnomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
-- Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/zug plan <text>` opens it searching. Smaller, tighter loot cards
 - **New Roster page:** the whole guild with the raid team (signed up or raided in the last four weeks) first, item level and last seen. Pick someone for three tabs: **Gear**, a character sheet with every slot's icon, item level and missing enchants (and their character in 3D when they're close by); **Talents**, their three trees with every talent and its rank; and **Overview**, their raid record, professions, resistances, attunements and notes (officers can edit notes there). Gear and talents come from each raider's own Zugnomics when they log in and whenever they change; players without it can be inspected when they're close by. `/zug roster`
 - **New setup wizard** (`/zug setup`): loot system, officers (the guild master can add officers by name), then the settings of the system you picked (council voters and answer time, DKP auctions, EP/GP costs, Council + points, or soft reserve and SR+), then where to get the Discord bot. Raid nights are no longer asked here: they're set when you post raids on the calendar. It ends with Post your first raid or a test session
 - Settings › Import & export: a Discord row links to the Zugnomics bot
+- Fixes for WoW Forever's API: item names, icons and item levels now use `C_Item` (the old `GetItemInfo` and `GetItemIcon` don't exist there), and professions come from `GetProfessions`
+- No more Lua errors when chat is hidden from addons (when you die or in combat): those lines are skipped
+- Loot window: your DKP sits under the timer, and the subtitle no longer runs under it
+
+## 0.9.0
+
+- **Coconomics is now Zugnomics**, after the guild. It's a new addon folder (Zugnomics): install it, log in once with the old Coconomics folder still there, and Zugnomics copies all your Coconomics data (ledger, history, settings, wishlists, raid nights) and turns Coconomics off. Then `/reload` and delete the Coconomics folder. `/zugnomics` or `/zug` opens it. Zugnomics and older Coconomics versions still talk to each other in raids
+- The Discord bot is now the Zugnomics bot (`/zugnomics setup` in Discord). Copy `config.json` and `state.json` from your old bot folder into the new one to keep its setup
+- New Zugnomics logo: the helmet badge in the title bar, minimap button and AddOns list, the full emblem in Settings › About
+- Loot plan shows only the raids open on WoW Forever: Barrow Deeps, Hyjal Summit and Onyxia's Lair (no dungeons or classic raids)
+- Boss kills are recorded automatically by every raider's Zugnomics, not just the points officer's: the boss shows as killed on the loot plan and in tonight's kills. Attendance and points are still written by the points officer only
+- Loot plan: search box for items, bosses and players (on a priority list, wishlist or reserve) across every raid; `/zug plan <text>` opens it searching. Smaller, tighter loot cards
+- New Roster page: everyone in the guild with their level, rank and attendance. Pick someone to see their raid record (attendance, items won, last item), professions, resistances, attunements and guild notes. Raiders with Zugnomics share their profile when they log in. `/zug roster`
+- Removed the Sign-ups and Groups pages
 - Smaller minimap button
 - Ready check: the consumables check shows in a popup (who has no flask or elixirs, who has no food, with "Tell the raid" and "Open raid check") instead of a line in chat. Drag it where you like; it closes by itself when everyone is ready
 - The Zugnomics bot replaces Zugnomics Sync: a Discord bot that runs on an officer's PC (GitHub repo, `companion` folder). It watches your raid channels and syncs as soon as Raid-Helper posts, edits or deletes an event, keeps syncing raid nights both ways, and posts the night report

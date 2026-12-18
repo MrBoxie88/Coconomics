@@ -363,7 +363,7 @@ local function build(page)
                 for k = li + 1, #f.lines do f.lines[k]:Hide() end
             end
         end
-        T.none:SetText(tl and "" or "No talents yet. They come from the player's own Zugnomics (0.9.0 or newer) when they log in.")
+        T.none:SetText(tl and "" or "No talents yet. They come from the player's own Zugnomics (0.10.0 or newer) when they log in.")
         T.foot:SetText(tl and ("%d points spent · from Zugnomics %s"):format(total, ago(m.p.t)) or "")
     end
 
