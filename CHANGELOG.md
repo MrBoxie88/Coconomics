@@ -1,12 +1,17 @@
 # Zugnomics
 
+## 0.11.1
+
+- Raid check: your own gear and consumables show again (your name has a surname, the group list leaves it out, so your own row said "no answer"). The same goes for your own name everywhere Zugnomics lists the group: attendance, council, version check, groups
+- The On-time bonus button only shows when the guild uses points (DKP, EP/GP, Council + points)
+- Boss assignments: the line count no longer runs behind the buttons
+- Roster: a sharp class icon in a smooth ring next to the player's name (the old one was blurry)
+- Sign-ups: the colour squares in the legend are filled in (the font has no square character), and the Tonight bar's tooltip no longer shows a missing arrow
+
 ## 0.11.0
 
 - **New look** to match the Zugnomics logo: dark purple with gold trim, gold corner ornaments on every window, painted icons for every page in the sidebar, and the Zugnomics crest beside each page title
 - The Zugnomics name in chat and in the AddOns list is purple and gold
-- Raid check: your own gear and consumables show again (your name has a surname, the group list leaves it out, so your own row said "no answer"). The same goes for your own name everywhere Zugnomics lists the group: attendance, council, version check, groups
-- The On-time bonus button only shows when the guild uses points (DKP, EP/GP, Council + points)
-- Boss assignments: the line count no longer runs behind the buttons
 - **Zugnomics bot 1.1.0:** raid nights posted in game go to Discord with their invite time and note, and the bot shows its version when it starts and in `/zugnomics status`. To update, copy the new `zugnomics-bot.js` and `package.json` over the old ones and keep `config.json` and `state.json`
 
 ## 0.10.1

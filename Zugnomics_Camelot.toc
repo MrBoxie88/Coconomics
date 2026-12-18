@@ -3,7 +3,7 @@
 ## Title: |cffb48cf0Zug|r|cffe6b84fnomics|r
 ## Notes: Loot economy for raids: loot council, DKP, EP/GP and soft reserves, raid night points, sign-ups, loot plans and group setups.
 ## Author: Rafa
-## Version: 0.11.0
+## Version: 0.11.1
 ## SavedVariables: ZugnomicsDB
 ## OptionalDeps: Coconomics, FojjiCore, FojjiCore_RaidTools, FojjiCore_BiS, FojjiCore_Codex, FojjiCore_DungeonJournal
 ## X-Curse-Project-ID: 1873174
