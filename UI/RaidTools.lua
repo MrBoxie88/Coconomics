@@ -400,6 +400,7 @@ CC:On("ENDED", function()
     local x = keep(CC.session)
     if not (x and bar and bar:IsVisible()) then return end
     local page = bar:GetParent()
+    if not page then return end
     local from = page.mid or page
     -- where the session was, before the page clears it away
     local fx, fy

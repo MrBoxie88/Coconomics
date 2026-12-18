@@ -232,6 +232,8 @@ function RO.Mine()
     if ok then m.g2, m.il = g, il end
     local ok2, tl = pcall(RO.MyTalents)
     if ok2 then m.tl2 = tl end
+    local ok3, pf = pcall(function() return CC.Professions and CC.Professions.Summary() end)
+    if ok3 and pf then m.pf = pf end
     if (not ok or not ok2) and not warned then
         warned = true
         CC.Print("Couldn't read your " .. (not ok and "gear" or "talents") .. ": " .. tostring(not ok and g or tl))
@@ -259,6 +261,15 @@ local function clean(d, who)
         p.gt = time()
     end
     p.il = tonumber(d.il)
+    if type(d.pf) == "table" then
+        p.pf = {}
+        for k = 1, math.min(#d.pf, 8) do
+            local x = d.pf[k]
+            if type(x) == "table" and type(x.n) == "string" and #x.n <= 40 then
+                p.pf[#p.pf + 1] = { n = x.n, r = tonumber(x.r) or 0, m = tonumber(x.m) or 0, c = tonumber(x.c) or 0 }
+            end
+        end
+    end
     if type(d.tl2) == "table" then
         p.tl2 = {}
         for t = 1, math.min(#d.tl2, 4) do
