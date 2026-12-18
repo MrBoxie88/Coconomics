@@ -116,6 +116,13 @@ local function build(page)
     crest.inner = crest:CreateTexture(nil, "ARTWORK"); crest.inner:SetTexture(W.MEDIA .. "circle"); crest.inner:SetPoint("TOPLEFT", 3, -3); crest.inner:SetPoint("BOTTOMRIGHT", -3, 3)
     crest.inner:SetVertexColor(W.Color("deep"))
     crest.icon = crest:CreateTexture(nil, "OVERLAY"); crest.icon:SetPoint("TOPLEFT", 4, -4); crest.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+    -- the class icon cut to a circle (the game's round class sheet is low-resolution)
+    if crest.CreateMaskTexture then
+        local mask = crest:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(crest.icon)
+        crest.icon:AddMaskTexture(mask)
+    end
     local pname = W.Text(right, 22, "text", "head"); pname:SetPoint("TOPLEFT", crest, "TOPRIGHT", 12, -2)
     local pline = W.Text(right, 12, "sub"); pline:SetPoint("TOPLEFT", pname, "BOTTOMLEFT", 0, -5); pline:SetPoint("RIGHT", -200, 0)
     pline:SetWordWrap(false)
@@ -455,8 +462,18 @@ local function build(page)
         local p = m.p
         local r, g, b = CC.ClassColor(m.class)
         crest.ring:SetVertexColor(r or 0.6, g or 0.6, b or 0.6)
-        local coords = m.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[m.class]
-        if coords then crest.icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles"); crest.icon:SetTexCoord(unpack(coords)); crest.icon:Show()
+        if m.class then
+            -- the sharp class icon: the game's atlas if it has one, else the 64x64 class icon
+            local atlas = "classicon-" .. m.class:lower()
+            local hasAtlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+            crest.icon:SetTexCoord(0, 1, 0, 1)
+            if hasAtlas and crest.icon.SetAtlas then
+                crest.icon:SetAtlas(atlas)
+            else
+                crest.icon:SetTexture("Interface\\Icons\\ClassIcon_" .. m.class:sub(1, 1) .. m.class:sub(2):lower())
+                crest.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            end
+            crest.icon:Show()
         else crest.icon:Hide() end
         pname:SetText(CC.Colored(m.name, m.class))
         local bits = {}
