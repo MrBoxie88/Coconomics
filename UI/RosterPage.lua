@@ -117,8 +117,8 @@ local function build(page)
     crest.inner:SetVertexColor(W.Color("deep"))
     crest.icon = crest:CreateTexture(nil, "OVERLAY"); crest.icon:SetPoint("TOPLEFT", 4, -4); crest.icon:SetPoint("BOTTOMRIGHT", -4, 4)
     -- the class icon cut to a circle (the game's round class sheet is low-resolution)
-    if crest.CreateMaskTexture then
-        local mask = crest:CreateMaskTexture()
+    local okMask, mask = pcall(function() return crest:CreateMaskTexture() end)
+    if okMask and mask then
         mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         mask:SetAllPoints(crest.icon)
         crest.icon:AddMaskTexture(mask)
