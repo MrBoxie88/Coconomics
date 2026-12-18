@@ -310,7 +310,7 @@ function CC.NightBar(page)
             for _, e in ipairs(x.items) do
                 local who = e.w == CC.DISENCHANT and "disenchanted" or (e.w or "not awarded")
                 local h = e.w and how(e) or ""
-                out[#out + 1] = (CC.ItemName(e.l) or "?") .. " → " .. who .. (h ~= "" and ("  (" .. h .. ")") or "")
+                out[#out + 1] = (CC.ItemName(e.l) or "?") .. " to " .. who .. (h ~= "" and ("  (" .. h .. ")") or "")
             end
             return table.concat(out, "\n")
         end)

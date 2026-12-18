@@ -285,9 +285,15 @@ local function build(page)
     todayB:SetScript("OnClick", function() view.y, view.m = todayParts(); selDay = { todayParts() }; selId = nil; refresh() end)
 
     -- the legend
-    local legend = W.Text(cal, 11, "dim"); legend:SetPoint("BOTTOMLEFT", 2, 0)
-    legend:SetText(W.Hex("mint") .. "■|r Coming    " .. W.Hex("lagoonText") .. "■|r Late, tentative, bench or standby    " ..
-        W.Hex("crown") .. "■|r Not answered    " .. W.Hex("coral") .. "■|r Absent")
+    -- (filled squares: the font has no "■", so they're drawn)
+    local prev
+    for _, k in ipairs({ { "mint", "Coming" }, { "lagoonText", "Late, tentative, bench or standby" }, { "crown", "Not answered" }, { "coral", "Absent" } }) do
+        local sw = cal:CreateTexture(nil, "ARTWORK")
+        sw:SetTexture("Interface\\Buttons\\WHITE8x8"); sw:SetSize(10, 10); sw:SetVertexColor(W.Color(k[1]))
+        if prev then sw:SetPoint("LEFT", prev, "RIGHT", 18, 0) else sw:SetPoint("BOTTOMLEFT", 2, 2) end
+        local t = W.Text(cal, 11, "dim"); t:SetPoint("LEFT", sw, "RIGHT", 6, 0); t:SetText(k[2])
+        prev = t
+    end
 
     local heads, cells = {}, {}
     for k, wd in ipairs(WEEK) do heads[k] = W.Text(cal, 10, "dim", "bold", "CENTER"); heads[k]:SetText(wd:upper()) end
