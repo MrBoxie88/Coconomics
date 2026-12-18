@@ -29,6 +29,9 @@ local function build(page)
         W.Box(b, "shell", "line", 10)
         b.k = W.Text(b, 10, "dim", "bold"); b.k:SetPoint("TOPLEFT", 14, -14); b.k:SetText(labels[i])
         b.v = W.Text(b, 20, "text", "mono"); b.v:SetPoint("TOPLEFT", b.k, "BOTTOMLEFT", 0, -8)
+        -- long names (with surnames) stay inside the box: cut off with "…"
+        b.v:SetPoint("RIGHT", b, "RIGHT", -14, 0)
+        b.v:SetWordWrap(false)
         stats[i] = b
     end
     local function layout()
@@ -137,7 +140,10 @@ local function build(page)
         stats[1].v:SetText(tostring(total))
         stats[2].v:SetText(W.Hex("crown") .. bis .. "|r")
         stats[3].v:SetText(tostring(de))
-        stats[4].v:SetText(top and (CC.Colored(top, topC) .. W.Hex("mute") .. " · " .. topN .. "|r") or "—")
+        -- the name in the body font (narrower than the numbers' font), the count on the label line
+        stats[4].v:SetFont(W.Font(top and "bold" or "mono"), top and 17 or 20, "")
+        stats[4].v:SetText(top and CC.Colored(top, topC) or "—")
+        stats[4].k:SetText("MOST LOOT · 30 DAYS" .. (top and (" · " .. topN .. (topN == 1 and " ITEM" or " ITEMS")) or ""))
         layout()
     end
     return page.refresh
